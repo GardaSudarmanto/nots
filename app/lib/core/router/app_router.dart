@@ -1,0 +1,70 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/auth/auth_providers.dart';
+import '../../domain/app_user.dart';
+import '../../features/create/create_screen.dart';
+import '../../features/onboarding/splash_screen.dart';
+import '../../features/onboarding/welcome_screen.dart';
+import '../../features/reminders/reminders_screen.dart';
+import '../../features/settings/settings_screen.dart';
+import '../../features/shell/home_shell.dart';
+import 'routes.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  // Jembatan Riverpod → Listenable agar GoRouter mengevaluasi ulang redirect
+  // saat status login berubah.
+  final authListenable = ValueNotifier<AsyncValue<AppUser?>>(
+    const AsyncLoading(),
+  );
+  ref
+    ..listen(
+      authStateProvider,
+      (_, next) => authListenable.value = next,
+      fireImmediately: true,
+    )
+    ..onDispose(authListenable.dispose);
+
+  final router = GoRouter(
+    initialLocation: Routes.reminders,
+    refreshListenable: authListenable,
+    redirect: (_, state) =>
+        authRedirect(authListenable.value, state.matchedLocation),
+    routes: [
+      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => HomeShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.reminders,
+                builder: (_, _) => const RemindersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.create,
+                builder: (_, _) => const CreateScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.settings,
+                builder: (_, _) => const SettingsScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});

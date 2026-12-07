@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// Security Rules NOTS v1 — docs/05-model-data.md §4, NFR-21.
+// Prinsip: pengguna hanya menyentuh data miliknya; field sensitif
+// (plan, kuota, captures) hanya ditulis backend (Admin SDK melewati rules).
+// Setiap perubahan WAJIB disertai test di functions/test/rules/.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // ---- users/{uid} -------------------------------------------------------
+    // Field yang boleh diubah klien. Allowlist (bukan denylist) agar field baru
+    // otomatis terlindungi sampai sengaja dibuka.
+    function validUserProfileUpdate() {
+      let d = request.resource.data;
+      return changedKeys().hasOnly([
+          'timezone', 'defaultReminderOffsets', 'university',
+          'consents', 'updatedAt'
+        ])
+        && d.timezone is string && d.timezone.size() <= 64
+        && d.defaultReminderOffsets is list
+        && d.defaultReminderOffsets.size() >= 1
+        && d.defaultReminderOffsets.size() <= 5
+        && (d.university == null || (d.university is string && d.university.size() <= 120))
+        && d.consents is map
+        && d.consents.keys().hasOnly(['privacyVersion', 'acceptedAt', 'aiImprovement'])
+        && d.consents.aiImprovement is bool;
+    }
+
+    // ---- tasks ---------------------------------------------------------------
+    function validTask() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['title', 'dueAt', 'allDay', 'reminders', 'status', 'source', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly([
+          'title', 'course', 'notes', 'dueAt', 'allDay', 'reminders', 'status',
+          'source', 'captureId', 'aiAssisted', 'aiEdited', 'searchText',
+          'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 140
+        && (!('course' in d) || d.course == null || (d.course is string && d.course.size() <= 80))
+        && (!('notes' in d) || d.notes == null || (d.notes is string && d.notes.size() <= 2000))
+        && (!('searchText' in d) || (d.searchText is string && d.searchText.size() <= 4000))
+        && d.dueAt is timestamp
+        && d.allDay is bool
+        && d.reminders is list && d.reminders.size() <= 5
+        && d.status in ['active', 'done', 'deleted']
+        && d.source in ['text', 'voice', 'photo', 'share_text', 'share_image', 'manual'];
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow update: if isOwner(uid) && validUserProfileUpdate();
+      // Dibuat oleh onUserCreate, dihapus oleh deleteAccount (backend).
+      allow create, delete: if false;
+
+      match /tasks/{taskId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validTask();
+        allow update: if isOwner(uid) && validTask()
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
+      // Hasil ekstraksi AI & kuota: hanya ditulis backend.
+      match /captures/{captureId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+      match /usage/{month} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      match /devices/{installationId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['fcmToken', 'platform', 'appVersion', 'lastSeenAt'])
+          && request.resource.data.platform in ['android', 'ios'];
+      }
+
+      // Umpan balik: tulis-saja dari klien.
+      match /feedback/{feedbackId} {
+        allow create: if isOwner(uid)
+          && request.resource.data.kind in ['ai_wrong', 'survey'];
+        allow read, update, delete: if false;
+      }
+    }
+
+    // Default: tolak semua yang tidak disebut di atas.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

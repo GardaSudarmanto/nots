@@ -1,0 +1,53 @@
+# NOTS
+
+> **Kuliah jalan. Tenggat aman.** — aplikasi catatan & pengingat pintar berbasis AI untuk mahasiswa Indonesia.
+> Tangkap (teks/suara/foto/WhatsApp) → AI mengusulkan tugas & tenggat → kamu konfirmasi → NOTS mengingatkan.
+
+## Isi monorepo
+
+| Folder | Isi | Stack |
+|--------|-----|-------|
+| [`app/`](app/) | Aplikasi seluler (Android dulu, iOS bulan 7–12) | Flutter 3.50, Riverpod, go_router |
+| [`functions/`](functions/) | Backend serverless | Cloud Functions (TypeScript, Node 22) |
+| [`firestore.rules`](firestore.rules), [`storage.rules`](storage.rules) | Aturan akses data | Firebase Security Rules |
+| [`eval/`](eval/) | Set evaluasi AI ekstraksi | JSONL |
+| [`web/`](web/) | Landing page (Sprint 8) | — |
+| [`docs/`](docs/) | PRD, SRS, arsitektur, roadmap, dll. — **mulai baca dari [docs/README.md](docs/README.md)** | Markdown |
+| [`scripts/`](scripts/) | Skrip bantu pengembangan | Bash |
+
+## Mulai cepat (tanpa project Firebase — pakai emulator)
+
+Prasyarat: Flutter 3.50.2, Node 22, Java 21, Android Studio/SDK.
+
+```bash
+cd functions && npm install && cd ..
+```
+
+```bash
+scripts/dev-emulators.sh
+```
+
+Di terminal lain:
+
+```bash
+cd app && flutter run --flavor dev -t lib/main_dev.dart --dart-define=USE_EMULATOR=true
+```
+
+Tekan **"Masuk sebagai penguji (emulator)"** di layar Selamat Datang. UI emulator: http://localhost:4000
+
+Panduan lengkap (project Firebase sungguhan, Google Sign-In, signing rilis): [docs/dev/setup.md](docs/dev/setup.md).
+
+## Tes
+
+| Perintah | Dari folder | Isi |
+|----------|-------------|-----|
+| `flutter analyze && flutter test` | `app/` | lint + unit + widget test |
+| `npm run lint && npm run typecheck && npm test` | `functions/` | lint + unit test backend |
+| `npm run test:emulator` | `functions/` | Security Rules + integrasi trigger (menyalakan emulator otomatis) |
+
+CI (GitHub Actions) menjalankan semuanya di setiap PR: [.github/workflows](.github/workflows).
+
+## Status
+
+**Sprint 1 — Fondasi** ✅ kerangka app, flavors, tema, login Google, `onUserCreate`, Security Rules v1 + test, CI.
+Berikutnya **Sprint 2**: model Task, daftar dari Firestore offline, buat manual. Lihat [docs/12-roadmap-sprint.md](docs/12-roadmap-sprint.md).

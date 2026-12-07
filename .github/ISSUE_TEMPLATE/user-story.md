@@ -1,0 +1,16 @@
+---
+name: User story
+about: Fitur dari backlog (docs/02-user-stories.md)
+labels: story
+---
+
+**ID & judul:** US-x.y — …
+
+**Sebagai** …, **saya ingin** …, **agar** …
+
+### Kriteria terima
+- [ ] **Given** … **when** … **then** …
+
+**Prioritas:** Must / Should / Could · **Estimasi:** … SP · **Sprint:** S…
+
+**Kebutuhan terkait:** FR-…, NFR-…

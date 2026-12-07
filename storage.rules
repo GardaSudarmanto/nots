@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Storage Rules NOTS v1 — docs/05-model-data.md §4.
+// Media tangkapan (suara/foto) hanya bisa diunggah & dibaca pemiliknya.
+// Penghapusan dilakukan backend (purgeExpiredMedia, deleteAccount).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /captures/{uid}/{fileName} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 3 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*|image/.*');
+      allow update, delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

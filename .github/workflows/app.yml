@@ -1,0 +1,65 @@
+name: App (Flutter)
+
+on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/app.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/app.yml"]
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  analyze-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test --coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: app/coverage/lcov.info
+
+  build-android:
+    needs: analyze-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      # Build dev memakai opsi emulator → tidak butuh rahasia di PR.
+      # Build rilis bertanda tangan (staging/prod) ditambahkan di Sprint 8.
+      - name: Build APK (dev, emulator)
+        run: flutter build apk --debug --flavor dev -t lib/main_dev.dart --dart-define=USE_EMULATOR=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-dev-debug
+          path: app/build/app/outputs/flutter-apk/app-dev-debug.apk
+          retention-days: 7

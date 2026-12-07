@@ -1,0 +1,24 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+
+# Firebase
+.firebase/
+.emulator-data/
+*-debug.log
+firebase-debug.*.log
+ui-debug.log
+
+# Rahasia — JANGAN di-commit
+.env
+.env.*
+**/key.properties
+**/*.jks
+**/*.keystore
+service-account*.json
+
+# Eval: media mentah belum dianonimkan
+eval/media/

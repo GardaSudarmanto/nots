@@ -4,8 +4,9 @@ Spesifikasi lengkap: [docs/06-spesifikasi-ai.md](../docs/06-spesifikasi-ai.md) �
 
 ## Status
 
-- **Sprint 0:** kumpulkan & labeli ≥ 150 sampel (70 teks WA, 40 foto, 40 suara). ← *sekarang*
-- **Sprint 4:** runner `npm run eval` + laporan + gerbang regresi di CI.
+- **Sprint 4 ✅:** runner `npm run eval` (di `functions/eval/`), laporan markdown/CSV/JSON, gerbang regresi di CI. Cara pakai: [docs/dev/setup.md §5](../docs/dev/setup.md).
+- **Belum:** dataset baru **8 sampel** teks (target ≥ 150: 70 teks WA, 40 foto, 40 suara). Angka eval belum bermakna sampai dataset terkumpul — **prioritas tim sebelum Sprint 5**.
+- **Belum:** baseline dengan model sungguhan (butuh kredensial Gemini/Vertex) → `eval/baseline.json`.
 
 ## Format `dataset/*.jsonl`
 

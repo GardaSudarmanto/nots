@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "functions/**"
+      - "eval/**"
       - "firestore.rules"
       - "storage.rules"
       - "firestore.indexes.json"
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "functions/**"
+      - "eval/**"
       - "firestore.rules"
       - "storage.rules"
       - "firestore.indexes.json"
@@ -50,6 +52,35 @@ jobs:
         run: npm test
       - name: Rules + integration (Firebase Emulator)
         run: npm run test:emulator
+
+  # Evaluasi AI (docs/06 §6). Heuristik selalu jalan sebagai smoke test
+  # pipeline; Gemini + gerbang regresi hanya bila secret GEMINI_API_KEY ada.
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci
+      - name: Eval heuristik (smoke)
+        run: npm run eval -- --provider heuristic --split all
+      - name: Eval Gemini + gerbang regresi
+        if: env.GEMINI_API_KEY != ''
+        run: |
+          BASELINE=""
+          if [ -f ../eval/baseline.json ]; then BASELINE="--baseline ../eval/baseline.json"; fi
+          npm run eval -- --provider gemini $BASELINE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-reports
+          path: eval/reports/
 
   secrets-scan:
     runs-on: ubuntu-latest

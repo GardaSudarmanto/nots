@@ -54,8 +54,11 @@ Ekstraksi usulan tugas dari teks, suara, atau foto.
 | `internal` | `AI_BAD_OUTPUT` | JSON invalid setelah retry | sama seperti di atas |
 | `unauthenticated` / `failed-precondition` | `APP_CHECK` | | minta update aplikasi |
 
-**Perilaku**
-- Idempoten per `captureId`: panggilan ulang ≤ 10 menit dengan teks berbeda = re-extract (tidak memotong kuota, maks 3x).
+**Perilaku** *(implementasi: `functions/src/extract/extractTasks.ts`)*
+- Idempoten per `captureId`: panggilan ulang dengan **teks sama** setelah selesai → hasil lama dikembalikan tanpa memanggil AI. Teks berbeda ≤ 10 menit = re-extract (tidak memotong kuota, maks 3x).
+- Kuota dipotong di transaksi sebelum memanggil AI dan dikembalikan bila AI gagal. Bulan kuota dihitung dari jam **server** di zona pengguna.
+- `QUOTA_EXCEEDED` membawa `details.quota` agar UI bisa menampilkan sisa & tanggal reset.
+- Sprint 4 hanya `type: "text"`; `voice`/`photo` → `BAD_MEDIA` sampai S6/S7.
 - Timeout fungsi 60 dtk; timeout panggilan model 20 dtk.
 - Menulis `users/{uid}/captures/{captureId}`.
 

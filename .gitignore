@@ -22,3 +22,4 @@ service-account*.json
 
 # Eval: media mentah belum dianonimkan
 eval/media/
+eval/reports/

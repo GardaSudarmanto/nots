@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import 'core/env/firebase_init.dart';
 import 'core/env/flavor.dart';
 import 'data/auth/auth_providers.dart';
 import 'data/auth/firebase_auth_repository.dart';
+import 'data/extraction/extraction_repository.dart';
 import 'data/notifications/background_handler.dart';
 import 'data/notifications/local_notification_gateway.dart';
 import 'data/notifications/notification_gateway.dart';
@@ -33,6 +36,24 @@ Future<void> bootstrap(Flavor flavor) async {
   // oleh background handler notifikasi.
   final firestore = await initFirebase(config);
   final auth = FirebaseAuth.instance;
+
+  // App Check (docs/07): callable AI menolak permintaan tanpa token.
+  // Emulator tidak memakai App Check (project demo tidak punya kunci).
+  if (!config.useEmulator) {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: flavor == Flavor.prod
+          ? const AndroidPlayIntegrityProvider()
+          // Token debug didaftarkan per perangkat di konsol Firebase.
+          : const AndroidDebugProvider(),
+      providerApple: flavor == Flavor.prod
+          ? const AppleAppAttestProvider()
+          : const AppleDebugProvider(),
+    );
+  }
+  final functions = FirebaseFunctions.instanceFor(region: 'asia-southeast2');
+  if (config.useEmulator) {
+    functions.useFunctionsEmulator(AppConfig.emulatorHost, 5001);
+  }
 
   final googleSignIn = GoogleSignIn.instance;
   if (!config.useEmulator) {
@@ -83,6 +104,9 @@ Future<void> bootstrap(Flavor flavor) async {
             // Ditolak rules / gagal sinkron. Crashlytics menyusul (Sprint 8).
             onWriteError: (e, st) => debugPrint('Task write gagal: $e'),
           ),
+        ),
+        extractionRepositoryProvider.overrideWithValue(
+          FunctionsExtractionRepository(functions),
         ),
         notificationGatewayProvider.overrideWithValue(
           LocalNotificationGateway(plugin),

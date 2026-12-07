@@ -58,3 +58,27 @@ Belum diverifikasi (butuh HP nyata — build APK hanya di CI):
 Utang teknis:
 - Notifikasi H-1 untuk tugas "sepanjang hari" berbunyi 23.59 hari sebelumnya — pertimbangkan jam pagi (masuk D-baru bila perlu).
 - Tidak ada *channel* terpisah untuk ringkasan harian (Sprint 7).
+
+## Sprint 4 — AI teks ✅ (kode) · ⏳ (baseline model)
+
+Selesai: callable `extractTasks` (teks) & `getQuota`, pipeline ekstraksi, kuota, App Check, runner eval, klien Dart.
+
+Desain:
+- **Adaptor AI** (`functions/src/ai/`): antarmuka `AiProvider`; `GeminiProvider` (Vertex AI di produksi, API key untuk eval lokal), `HeuristicProvider` (aturan, tanpa AI — default di emulator agar alur bisa didemokan tanpa kredensial), `ScriptedProvider` (test). Model diganti lewat env `AI_MODEL` tanpa ubah kode.
+- **Pipeline** (`functions/src/extract/pipeline.ts`): prompt v1 (+3 few-shot, 2 dari split `fewshot`, 1 sintetis; test memastikan tidak ada sampel `eval` yang bocor) → structured output JSON → validasi **zod** (retry 1x dengan pesan perbaikan → `AI_BAD_OUTPUT`) → pasca-pemrosesan.
+- **Parser tanggal/jam Indonesia** rule-based: besok/lusa, nama hari (+ ini/depan/lalu), "minggu depan" (tak pasti), dd/mm(/yyyy), "21 Desember 2026", jam angka & kata ("jam dua siang", "setengah tiga sore"), "jam 12 malam"/"24.00" → 23.59. Dipakai untuk **memeriksa** hasil model: bila beda, pakai parser + tandai `tanggal_ambigu`.
+- **"<hari> depan" selalu ditandai ambigu** (D-08), ditafsirkan sebagai minggu kalender berikutnya (Senin awal minggu).
+- **Jam tidak disebut** → 23.59 sepanjang hari + `needsReview` (mengikuti contoh dok 06 §5 #4).
+- **Kuota:** dipotong di transaksi Firestore sebelum memanggil AI, dikembalikan bila gagal (menggantikan field `reserved` di draf dok 05 — reservasi bisa "nyangkut" bila fungsi crash). Rate limit 10/menit di dokumen usage yang sama. Panggilan ulang dengan teks sama → hasil lama (idempoten). Bulan kuota dari jam **server**.
+- **App Check** wajib kecuali di emulator. App: Play Integrity / App Attest (prod), debug provider (dev/staging).
+- **Log** hanya metrik (token, latensi, jumlah usulan, uid ter-hash) — isi pesan tidak pernah dicatat (NFR-24).
+- **Runner eval** `npm run eval`: akurasi tanggal+jam, recall, presisi, akurasi matkul (dengan alias), kalibrasi review, latensi p95, token & biaya (bila harga diisi). Gerbang regresi terhadap `eval/baseline.json`; job CI `eval` jalan bila secret `GEMINI_API_KEY` ada.
+- **Klien Dart** (`app/lib/data/extraction/`): `FunctionsExtractionRepository`, model `ExtractionResult`/`ExtractionProposal`, pemetaan error → pesan UI. Layar dibangun di Sprint 5.
+
+Belum / risiko:
+- **Baseline akurasi model sungguhan belum diukur** — sesi pengembangan tidak punya kredensial Gemini/Vertex. Jalankan `npm run eval -- --provider gemini` lalu simpan `eval/baseline.json`. Gerbang M2 (biaya ≤ Rp5/ekstraksi) juga butuh harga resmi model.
+- **Dataset baru 8 sampel.** Penyedia heuristik mendapat 100% tanggal di sampel ini karena parser ditulis sambil melihat sampel yang sama — **angka ini tidak bermakna**. Kumpulkan ≥ 70 teks WA dulu sebelum mengiterasi prompt di S5.
+- Perbandingan ≥ 2 model (D-02) belum — adaptor sudah siap.
+- Model default `gemini-2.5-flash-lite` perlu dicek ketersediaan & harganya saat deploy.
+- iOS: App Attest butuh *entitlement* di Xcode (belum, iOS di bulan 8–9).
+- Test emulator kini menjalankan `npm run build` dulu (emulator Functions memuat `lib/`).

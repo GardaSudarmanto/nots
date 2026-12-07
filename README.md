@@ -54,6 +54,7 @@ CI (GitHub Actions) menjalankan semuanya di setiap PR: [.github/workflows](.gith
 | S1 Fondasi | ✅ | kerangka app, flavors, tema, login Google, `onUserCreate`, Security Rules v1 + test, CI |
 | S2 Data & daftar | ✅ | model Task, repository Firestore offline-first, Daftar + filter (Hari ini/Besok/7 hari/Semua/Selesai), buat manual, detail/edit/hapus/selesai dengan Urungkan |
 | S3 Notifikasi | ✅ (perlu uji di HP nyata) | `ReminderScheduler` + rekonsiliasi, notifikasi lokal terjadwal (UTC, tahan ganti zona waktu & reboot), tombol Tunda 1 jam / Selesai, pre-prompt izin, banner status izin, tombol uji di Pengaturan |
-| S4 AI teks | ⏭ berikutnya | tempel pesan → ekstraksi AI → konfirmasi |
+| S4 AI teks | ✅ (baseline model belum diukur) | `extractTasks` + `getQuota` (teks), adaptor AI (Gemini/Vertex + heuristik untuk emulator), prompt v1, skema zod, parser tanggal Indonesia, kuota atomik + rate limit, App Check, runner eval + gerbang regresi CI, klien Dart |
+| S5 Konfirmasi | ⏭ berikutnya | layar Tangkap Teks → AI → Tinjau Hasil → Setujui |
 
 Catatan implementasi & penyimpangan dari dokumen: [docs/dev/sprint-log.md](docs/dev/sprint-log.md). Roadmap: [docs/12-roadmap-sprint.md](docs/12-roadmap-sprint.md).

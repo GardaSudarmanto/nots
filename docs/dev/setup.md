@@ -84,7 +84,38 @@ keyPassword=...
 
 Aktifkan **Play App Signing** di Play Console. Untuk CI, keystore disimpan sebagai GitHub Secret (base64) — ditambahkan saat workflow rilis dibuat.
 
-## 5. Konvensi
+## 5. AI ekstraksi (Sprint 4)
+
+### Penyedia AI di backend
+`functions/src/ai/select.ts` memilih penyedia dari env:
+
+| Env | Nilai | Keterangan |
+|-----|-------|------------|
+| `AI_PROVIDER` | `gemini` (default produksi) · `heuristic` (default emulator) | `heuristic` = aturan sederhana tanpa AI, hanya untuk demo/test |
+| `AI_MODEL` | default `gemini-2.5-flash-lite` | **cek ketersediaan & harga model** sebelum deploy |
+| `VERTEX_LOCATION` | default `asia-southeast1` | region Vertex AI |
+
+Isi di `functions/.env.<projectId>` (di-*gitignore*). Produksi memakai **Vertex AI** dengan akun layanan Functions — tanpa API key:
+- [ ] Aktifkan Vertex AI API di project; beri peran **Vertex AI User** ke akun layanan Functions.
+- [ ] App Check: daftarkan **Play Integrity** (prod) dan **token debug** per HP penguji untuk flavor dev/staging (Logcat mencetak token saat app pertama jalan).
+
+Di emulator, `extractTasks` otomatis memakai penyedia heuristik dan App Check tidak diwajibkan, jadi alur AI bisa dicoba tanpa kredensial.
+
+### Menjalankan evaluasi
+
+```bash
+cd functions && npm run eval -- --provider heuristic --split all
+```
+
+```bash
+cd functions && GEMINI_API_KEY=... npm run eval -- --provider gemini --model gemini-2.5-flash-lite
+```
+
+Opsi biaya: `--price-in`, `--price-out` (USD per 1 juta token, dari halaman harga resmi) dan `--usd-idr`. Laporan `.md/.csv/.json` masuk `eval/reports/` (di-*gitignore*).
+
+Gerbang regresi: simpan metrik versi produksi di `eval/baseline.json` (salin blok `metrics` dari laporan `.json`), lalu tambahkan `--baseline ../eval/baseline.json`. CI menjalankan ini otomatis bila secret repo `GEMINI_API_KEY` ada.
+
+## 6. Konvensi
 
 - **Branch:** `feat/US-1.1-login-google`, `fix/…`, `chore/…`, `docs/…`
 - **Commit:** [Conventional Commits](https://www.conventionalcommits.org/id/) — `feat(app): login Google (US-1.1)`

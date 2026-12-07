@@ -61,6 +61,7 @@ erDiagram
 | `tokensIn` / `tokensOut` | number | |
 | `latencyMs` | number | |
 | `status` | `"pending" \| "done" \| "failed"` | |
+| `extractCount` / `charged` | number / bool | re-extract gratis ≤ 10 menit, maks 3x (FR-16) |
 | `createdAt` | timestamp | |
 
 > Catatan privasi: `sourceText` milik pengguna dan dihapus bersama akun. Log server **tidak** menyimpan isinya.
@@ -68,9 +69,9 @@ erDiagram
 ### `users/{uid}/usage/{yyyy-MM}`  *(backend-only)*
 | Field | Tipe |
 |-------|------|
-| `extractions` | number |
+| `extractions` | number — dipotong di transaksi **sebelum** memanggil AI, dikembalikan bila gagal (tidak ada reservasi yang bisa "nyangkut") |
 | `limit` | number (30 untuk free; nilai *fair use* untuk pro) |
-| `reserved` | number (reservasi in-flight) |
+| `windowStartMs` / `windowCount` | number — jendela *rate limit* 10/menit |
 | `updatedAt` | timestamp |
 
 ### `users/{uid}/devices/{installationId}`

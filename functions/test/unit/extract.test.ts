@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { HeuristicProvider } from "../../src/ai/heuristic";
 import { AiUnavailableError, ScriptedProvider } from "../../src/ai/provider";
-import { AiBadOutputError, runTextExtraction } from "../../src/extract/pipeline";
+import { AiBadOutputError, runPhotoExtraction, runTextExtraction } from "../../src/extract/pipeline";
 import { MAX_PROPOSALS, postprocess } from "../../src/extract/postprocess";
 import { FEWSHOT_INPUTS_V1, SYSTEM_PROMPT_V1 } from "../../src/extract/prompts/v1";
 import type { ModelTask } from "../../src/extract/schema";
@@ -174,4 +174,37 @@ describe("HeuristicProvider (emulator/demo)", () => {
   function input(text: string) {
     return { captureId: "c1", text, clientNow: NOW, timezone: "Asia/Jakarta" };
   }
+});
+
+describe("runPhotoExtraction (S6)", () => {
+  const photo = {
+    captureId: "c2",
+    image: { mimeType: "image/jpeg", base64: "AAAA" },
+    ocrHint: "",
+    clientNow: NOW,
+    timezone: "Asia/Jakarta",
+  };
+
+  it("gambar dikirim ke model; sourceText = ocrText dari model", async () => {
+    const provider = new ScriptedProvider([
+      JSON.stringify({ ocrText: "TUGAS 2\nDeadline: 20 Des 2026 pukul 10.00", tasks: [task({ dateExpression: "20 Des 2026 pukul 10.00", dueDate: "2026-12-20", dueTime: "10:00" })] }),
+    ]);
+    const res = await runPhotoExtraction(provider, photo);
+    expect(provider.calls[0]!.media).toEqual(photo.image);
+    expect(provider.calls[0]!.user).toContain("Jenis masukan: foto");
+    expect(res.sourceText).toBe("TUGAS 2\nDeadline: 20 Des 2026 pukul 10.00");
+    expect(res.proposals[0]!.dueAt).toBe("2026-12-20T03:00:00.000Z");
+  });
+
+  it("tidak ada teks terbaca → sourceText kosong, tanpa usulan", async () => {
+    const res = await runPhotoExtraction(new ScriptedProvider([JSON.stringify({ ocrText: null, tasks: [] })]), photo);
+    expect(res.sourceText).toBe("");
+    expect(res.proposals).toEqual([]);
+  });
+
+  it("heuristik memakai OCR perangkat (emulator)", async () => {
+    const res = await runPhotoExtraction(new HeuristicProvider(), { ...photo, ocrHint: "Kuis Fisika besok jam 8 pagi" });
+    expect(res.sourceText).toBe("Kuis Fisika besok jam 8 pagi");
+    expect(res.proposals[0]!.dueAt).toBe("2026-12-08T01:00:00.000Z");
+  });
 });

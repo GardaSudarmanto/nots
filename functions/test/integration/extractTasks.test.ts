@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { deleteApp as deleteAdminApp, initializeApp as initAdmin, type App } from "firebase-admin/app";
 import { getAuth as adminAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import { connectFunctionsEmulator, type Functions, getFunctions, httpsCallable } from "firebase/functions";
@@ -25,7 +26,7 @@ beforeAll(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new Error("Jalankan lewat `npm run test:emulator`.");
   }
-  admin = initAdmin({ projectId: "demo-nots" }, "extract-int");
+  admin = initAdmin({ projectId: "demo-nots", storageBucket: "demo-nots.appspot.com" }, "extract-int");
   const email = `extract+${Date.now()}@contoh.nots.id`;
   const user = await adminAuth(admin).createUser({ email, password: "rahasia123" });
   uid = user.uid;
@@ -118,6 +119,43 @@ describe("extractTasks (emulator)", () => {
       ),
     ).toBe("BAD_MEDIA");
     expect(await reasonOf(httpsCallable(functions, "extractTasks")({ captureId: "bukan-uuid" }))).toBe("BAD_REQUEST");
+  });
+
+  it("foto (S6): gambar di Storage → usulan + mediaExpiresAt; path asing ditolak", async () => {
+    const captureId = randomUUID();
+    const path = `captures/${uid}/${captureId}.jpg`;
+    // JPEG minimal (heuristik tidak membaca gambar; isi tidak penting).
+    await getStorage(admin)
+      .bucket()
+      .file(path)
+      .save(Buffer.from([0xff, 0xd8, 0xff, 0xd9]), { contentType: "image/jpeg" });
+
+    const call = (data: Record<string, unknown>) =>
+      httpsCallable<unknown, Resp & { sourceText: string }>(functions, "extractTasks")({
+        captureId,
+        type: "photo",
+        origin: "in_app",
+        clientNow: NOW,
+        timezone: "Asia/Jakarta",
+        ...data,
+      });
+
+    const res = await call({ storagePath: path, ocrHint: "TUGAS 2 Deadline: 20 Des 2026 pukul 10.00" });
+    expect(res.data.sourceText).toContain("TUGAS 2");
+    expect(res.data.proposals[0]!.dueAt).toBe("2026-12-20T03:00:00.000Z");
+    const capture = await getFirestore(admin).doc(`users/${uid}/captures/${captureId}`).get();
+    expect(capture.get("storagePath")).toBe(path);
+    expect(capture.get("mediaExpiresAt").toMillis()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+
+    // Edit hasil OCR lalu ekstrak ulang → mode teks, gratis.
+    const again = await call({ text: "TUGAS 2 Deadline: 21 Des 2026 pukul 10.00" });
+    expect(again.data.proposals[0]!.dueAt).toBe("2026-12-21T03:00:00.000Z");
+    expect(again.data.quota.used).toBe(res.data.quota.used);
+
+    // Path milik pengguna lain / capture lain → ditolak sebelum kuota.
+    expect(await reasonOf(call({ storagePath: `captures/orang-lain/${captureId}.jpg` }))).toBe("BAD_MEDIA");
+    expect(await reasonOf(call({ storagePath: `captures/${uid}/${randomUUID()}.jpg` }))).toBe("BAD_MEDIA");
+    expect(await reasonOf(call({}))).toBe("BAD_MEDIA");
   });
 
   it("kuota habis → QUOTA_EXCEEDED, tidak memanggil AI", async () => {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -15,11 +16,13 @@ import 'core/env/flavor.dart';
 import 'data/auth/auth_providers.dart';
 import 'data/auth/firebase_auth_repository.dart';
 import 'data/extraction/extraction_repository.dart';
+import 'data/media/media.dart';
 import 'data/notifications/background_handler.dart';
 import 'data/notifications/local_notification_gateway.dart';
 import 'data/notifications/notification_gateway.dart';
 import 'data/notifications/notification_providers.dart';
 import 'data/prefs/app_prefs.dart';
+import 'data/share/share_intake.dart';
 import 'data/tasks/firestore_task_repository.dart';
 import 'data/tasks/task_providers.dart';
 
@@ -53,6 +56,11 @@ Future<void> bootstrap(Flavor flavor) async {
   final functions = FirebaseFunctions.instanceFor(region: 'asia-southeast2');
   if (config.useEmulator) {
     functions.useFunctionsEmulator(AppConfig.emulatorHost, 5001);
+  }
+  // Foto tangkapan (Sprint 6): captures/{uid}/{captureId}.jpg.
+  final storage = FirebaseStorage.instance;
+  if (config.useEmulator) {
+    await storage.useStorageEmulator(AppConfig.emulatorHost, 9199);
   }
 
   final googleSignIn = GoogleSignIn.instance;
@@ -113,6 +121,10 @@ Future<void> bootstrap(Flavor flavor) async {
         ),
         notificationTapsProvider.overrideWithValue(notificationTaps.stream),
         launchNotificationTapProvider.overrideWithValue(launchTap),
+        photoPickerProvider.overrideWithValue(ImagePickerPhotoPicker()),
+        ocrServiceProvider.overrideWithValue(MlKitOcrService()),
+        mediaUploaderProvider.overrideWithValue(FirebaseMediaUploader(storage)),
+        shareSourceProvider.overrideWithValue(SharingIntentShareSource()),
       ],
       child: const NotsApp(),
     ),

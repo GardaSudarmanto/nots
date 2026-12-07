@@ -94,8 +94,8 @@ void main() {
       await t.pumpAndSettle();
       expect(
         find.textContaining('segera hadir'),
-        findsNWidgets(2),
-      ); // Teks aktif (S5)
+        findsOneWidget,
+      ); // Teks (S5) & Foto (S6) aktif; Suara menyusul
 
       await t.tap(find.byKey(CreateScreen.manualKey));
       await t.pumpAndSettle();

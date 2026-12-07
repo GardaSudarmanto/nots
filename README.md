@@ -56,6 +56,7 @@ CI (GitHub Actions) menjalankan semuanya di setiap PR: [.github/workflows](.gith
 | S3 Notifikasi | ✅ (perlu uji di HP nyata) | `ReminderScheduler` + rekonsiliasi, notifikasi lokal terjadwal (UTC, tahan ganti zona waktu & reboot), tombol Tunda 1 jam / Selesai, pre-prompt izin, banner status izin, tombol uji di Pengaturan |
 | S4 AI teks | ✅ (baseline model belum diukur) | `extractTasks` + `getQuota` (teks), adaptor AI (Gemini/Vertex + heuristik untuk emulator), prompt v1, skema zod, parser tanggal Indonesia, kuota atomik + rate limit, App Check, runner eval + gerbang regresi CI, klien Dart |
 | S5 Konfirmasi | ✅ (akurasi prompt belum diukur) | layar Tangkap Teks → "AI menganalisis…" → Tinjau Hasil (edit, centang, Perlu dicek, pilihan pengingat) → Setujui dan jadwalkan; ekstrak ulang dengan captureId sama |
-| S6 Share + Foto | ⏭ berikutnya | bagikan dari WhatsApp, tangkap foto + OCR |
+| S6 Share + Foto | ✅ (perlu uji di HP nyata) | "Bagikan ke NOTS" teks & gambar (Android), layar Dibagikan ke NOTS (login dulu lalu lanjut), Tangkap Foto (kompres ≤1600 px, OCR pratinjau ML Kit, "N tanggal terdeteksi"), ekstraksi foto multimodal di backend |
+| S7 Suara + kuota | ⏭ berikutnya | tangkap suara + transkrip, UI kuota, cari, `purgeExpiredMedia` |
 
 Catatan implementasi & penyimpangan dari dokumen: [docs/dev/sprint-log.md](docs/dev/sprint-log.md). Roadmap: [docs/12-roadmap-sprint.md](docs/12-roadmap-sprint.md).

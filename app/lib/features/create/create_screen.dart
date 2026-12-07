@@ -12,6 +12,7 @@ class CreateScreen extends ConsumerWidget {
   const CreateScreen({super.key});
 
   static const manualKey = Key('create.manual');
+  static const photoKey = Key('create.photo');
   static const textKey = Key('create.text');
 
   @override
@@ -44,11 +45,15 @@ class CreateScreen extends ConsumerWidget {
             subtitle: 'Rekam, AI menuliskannya',
             comingSoon: true,
           ),
-          const _Option(
+          _Option(
+            key: photoKey,
             icon: Icons.photo_camera_outlined,
             title: 'Foto',
             subtitle: 'Potret pengumuman atau papan tulis',
-            comingSoon: true,
+            onTap: () {
+              ref.read(captureProvider.notifier).startPhoto();
+              context.push(Routes.capturePhoto);
+            },
           ),
           _Option(
             key: manualKey,

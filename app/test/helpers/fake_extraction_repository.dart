@@ -16,14 +16,60 @@ class FakeExtractionRepository implements ExtractionRepository {
 
   final List<({String captureId, String text})> calls = [];
 
+  /// Semua panggilan, termasuk jenis/asal/path foto.
+  final List<
+    ({
+      String captureId,
+      String type,
+      CaptureOrigin origin,
+      String text,
+      String? storagePath,
+    })
+  >
+  log = [];
+
+  /// Teks hasil "OCR server" untuk ekstraksi foto (default: ocrHint).
+  String? photoSourceText;
+
   @override
   Future<ExtractionResult> extractText({
     required String captureId,
     required String text,
     required DateTime now,
     CaptureOrigin origin = CaptureOrigin.inApp,
+    CaptureKind kind = CaptureKind.text,
   }) async {
     calls.add((captureId: captureId, text: text));
+    log.add((
+      captureId: captureId,
+      type: kind.name,
+      origin: origin,
+      text: text,
+      storagePath: null,
+    ));
+    return _respond(captureId, text);
+  }
+
+  @override
+  Future<ExtractionResult> extractPhoto({
+    required String captureId,
+    required String storagePath,
+    required String ocrHint,
+    required DateTime now,
+    CaptureOrigin origin = CaptureOrigin.inApp,
+  }) async {
+    calls.add((captureId: captureId, text: ocrHint));
+    log.add((
+      captureId: captureId,
+      type: 'photo',
+      origin: origin,
+      text: ocrHint,
+      storagePath: storagePath,
+    ));
+    return _respond(captureId, photoSourceText ?? ocrHint);
+  }
+
+  Future<ExtractionResult> _respond(String captureId, String text) async {
     await gate?.future;
     final f = failure;
     if (f != null) {

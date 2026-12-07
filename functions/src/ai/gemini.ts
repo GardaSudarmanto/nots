@@ -30,7 +30,14 @@ export class GeminiProvider implements AiProvider {
     try {
       const res = await this.client.models.generateContent({
         model: this.opts.model,
-        contents: req.user,
+        contents: req.media
+          ? [
+              {
+                role: "user",
+                parts: [{ inlineData: { mimeType: req.media.mimeType, data: req.media.base64 } }, { text: req.user }],
+              },
+            ]
+          : req.user,
         config: {
           systemInstruction: req.system,
           temperature: 0,

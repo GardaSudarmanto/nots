@@ -6,7 +6,7 @@
 import type { AiProvider } from "../ai/provider";
 import { localNow, WEEKDAYS_ID } from "./dates";
 import { postprocess } from "./postprocess";
-import { buildUserPromptV1, PROMPT_VERSION, SYSTEM_PROMPT_V1 } from "./prompts/v1";
+import { buildPhotoPromptV1, buildUserPromptV1, PROMPT_VERSION, SYSTEM_PROMPT_V1 } from "./prompts/v1";
 import { modelOutputSchema, modelResponseJsonSchema, type Proposal } from "./schema";
 
 /** Batas waktu satu panggilan model (docs/07). */
@@ -22,13 +22,25 @@ export class AiBadOutputError extends Error {
 
 export interface ExtractInput {
   captureId: string;
+  /** Teks (tempel/share, atau hasil OCR yang sudah diedit pengguna). */
   text: string;
   /** ISO dengan offset, dari perangkat. */
   clientNow: string;
   timezone: string;
 }
 
+export interface PhotoInput {
+  captureId: string;
+  image: { mimeType: string; base64: string };
+  /** Teks OCR di perangkat (ML Kit), boleh kosong. Hanya dipakai heuristik. */
+  ocrHint: string;
+  clientNow: string;
+  timezone: string;
+}
+
 export interface ExtractResult {
+  /** Teks sumber: teks masukan, atau OCR dari model untuk foto. */
+  sourceText: string;
   proposals: Proposal[];
   model: string;
   promptVersion: string;
@@ -53,29 +65,45 @@ function parseModelJson(raw: string) {
   return { ok: true as const, data: parsed.data };
 }
 
-export async function runTextExtraction(
+export function runTextExtraction(
   provider: AiProvider,
   input: ExtractInput,
   opts: { timeoutMs?: number; clock?: () => number } = {},
+): Promise<ExtractResult> {
+  return run(provider, { ...input, kind: "text" }, opts);
+}
+
+export function runPhotoExtraction(
+  provider: AiProvider,
+  input: PhotoInput,
+  opts: { timeoutMs?: number; clock?: () => number } = {},
+): Promise<ExtractResult> {
+  return run(provider, { ...input, kind: "photo" }, opts);
+}
+
+type RunInput = (ExtractInput & { kind: "text" }) | (PhotoInput & { kind: "photo" });
+
+async function run(
+  provider: AiProvider,
+  input: RunInput,
+  opts: { timeoutMs?: number; clock?: () => number },
 ): Promise<ExtractResult> {
   const clock = opts.clock ?? Date.now;
   const started = clock();
   const now = new Date(input.clientNow);
   const local = localNow(now, input.timezone);
-  const userPrompt = buildUserPromptV1(
-    {
-      clientNow: input.clientNow,
-      weekdayToday: WEEKDAYS_ID[local.weekday]!,
-      localDate: local.date,
-      timezone: input.timezone,
-    },
-    input.text,
-  );
+  const ctx = {
+    clientNow: input.clientNow,
+    weekdayToday: WEEKDAYS_ID[local.weekday]!,
+    localDate: local.date,
+    timezone: input.timezone,
+  };
+  const basePrompt = input.kind === "text" ? buildUserPromptV1(ctx, input.text) : buildPhotoPromptV1(ctx);
 
   let tokensIn = 0;
   let tokensOut = 0;
   let model = provider.id;
-  let user = userPrompt;
+  let user = basePrompt;
   let lastError = "";
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -84,7 +112,11 @@ export async function runTextExtraction(
         system: SYSTEM_PROMPT_V1,
         user,
         responseSchema: modelResponseJsonSchema,
-        context: { text: input.text, localDate: local.date },
+        media: input.kind === "photo" ? input.image : undefined,
+        context:
+          input.kind === "text"
+            ? { text: input.text, localDate: local.date }
+            : { text: input.ocrHint, localDate: local.date, isPhoto: true },
       },
       { timeoutMs: opts.timeoutMs ?? MODEL_TIMEOUT_MS },
     );
@@ -95,6 +127,7 @@ export async function runTextExtraction(
     const parsed = parseModelJson(res.text);
     if (parsed.ok) {
       return {
+        sourceText: input.kind === "text" ? input.text : (parsed.data.ocrText ?? "").trim(),
         proposals: postprocess(parsed.data.tasks, {
           captureId: input.captureId,
           now,
@@ -111,7 +144,7 @@ export async function runTextExtraction(
     }
     lastError = parsed.error;
     // docs/06 §4 langkah 1: minta model memperbaiki keluarannya sekali.
-    user = `${userPrompt}\n\nJawaban sebelumnya tidak sesuai skema (${lastError}). Perbaiki dan keluarkan HANYA JSON yang valid.`;
+    user = `${basePrompt}\n\nJawaban sebelumnya tidak sesuai skema (${lastError}). Perbaiki dan keluarkan HANYA JSON yang valid.`;
   }
   throw new AiBadOutputError(lastError);
 }

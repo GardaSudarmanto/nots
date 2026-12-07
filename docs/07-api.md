@@ -58,7 +58,9 @@ Ekstraksi usulan tugas dari teks, suara, atau foto.
 - Idempoten per `captureId`: panggilan ulang dengan **teks sama** setelah selesai → hasil lama dikembalikan tanpa memanggil AI. Teks berbeda ≤ 10 menit = re-extract (tidak memotong kuota, maks 3x).
 - Kuota dipotong di transaksi sebelum memanggil AI dan dikembalikan bila AI gagal. Bulan kuota dihitung dari jam **server** di zona pengguna.
 - `QUOTA_EXCEEDED` membawa `details.quota` agar UI bisa menampilkan sisa & tanggal reset.
-- Sprint 4 hanya `type: "text"`; `voice`/`photo` → `BAD_MEDIA` sampai S6/S7.
+- **Foto (S6):** `storagePath` harus `captures/{uid}/{captureId}.(jpg|jpeg|png|webp)` milik pemanggil. Gambar diunduh & divalidasi (image/*, ≤ 3 MB) **sebelum** kuota dipotong; pelanggaran → `BAD_MEDIA`. Gambar dikirim ke model (multimodal) yang mengembalikan `ocrText` → `sourceText`. Opsional `ocrHint` (OCR perangkat, maks 10.000 karakter) hanya dipakai penyedia heuristik di emulator. Capture menyimpan `storagePath` + `mediaExpiresAt` (+30 hari, dihapus `purgeExpiredMedia` di S7).
+- Re-extract foto = `type: "photo"` + `text` (teks OCR yang diedit) dengan `captureId` sama, tanpa unggah ulang.
+- `voice` → `BAD_MEDIA` sampai S7.
 - Timeout fungsi 60 dtk; timeout panggilan model 20 dtk.
 - Menulis `users/{uid}/captures/{captureId}`.
 

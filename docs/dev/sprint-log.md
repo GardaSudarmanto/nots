@@ -105,3 +105,29 @@ Belum:
 - Target "alur lengkap teks < 30 dtk" perlu diukur di HP nyata dengan model sungguhan.
 - "Hasil AI salah?" (US-7.1) di Sprint 9; pilihan pengingat "Kustom" (Should) belum.
 - Pengingat bawaan belum dibaca dari profil (`defaultReminderOffsets`) — sama seperti form manual.
+
+## Sprint 6 — Share + Foto ✅ (kode) · ⏳ (uji perangkat)
+
+Selesai: US-2.3 (Tangkap foto), US-2.4 (Bagikan ke NOTS), FR-13.
+
+Alur:
+- **Foto:** tab Buat → **Foto** (atau segmen Foto di layar Tangkap) → **Ambil foto** / **Pilih dari galeri** → "Membaca foto…" (kompres + OCR) → pratinjau gambar, chip "N tanggal terdeteksi", kolom **Teks terdeteksi** yang bisa diedit → **Tinjau hasil** → unggah ke Storage → ekstraksi → Tinjau Hasil → Setujui.
+- **Share teks:** WhatsApp/LMS → Bagikan → NOTS → layar **Dibagikan ke NOTS** ("NOTS hanya membaca pesan yang kamu bagikan.") → **Lanjut ke konfirmasi** → Tinjau Hasil, atau **Batalkan impor** → kembali ke Daftar tanpa menyimpan.
+- **Share gambar:** langsung ke layar Foto (judul "Dibagikan ke NOTS", catatan privasi, tombol Batalkan impor).
+- **Belum login:** share disimpan di `pendingShareProvider`, pengguna masuk dulu, lalu impor dilanjutkan otomatis.
+
+Keputusan implementasi:
+- **Kompresi di perangkat** (`data/media/media.dart`, `package:image` di isolate): orientasi EXIF diterapkan, sisi terpanjang ≤ 1.600 px, JPEG q80 (turun ke q55 bila masih > 3 MB). Diunggah ke `captures/{uid}/{captureId}.jpg`.
+- **OCR perangkat hanya pratinjau** (ML Kit, ADR-05). Ekstraksi final membaca **gambarnya** di server (Gemini multimodal); teks OCR perangkat dikirim sebagai `ocrHint` dan hanya dipakai penyedia heuristik (emulator). Akibatnya **edit pada teks pratinjau sebelum ekstraksi pertama tidak memengaruhi hasil model sungguhan** — setelah Tinjau Hasil, "kembali" menampilkan teks hasil baca server; edit di sana lalu ekstrak ulang memakai teks (re-extract gratis, `captureId` sama, tanpa unggah ulang).
+- **Teks kosong tetap bisa dikirim:** bila OCR perangkat tidak membaca apa pun, tampil "Tidak ada teks yang terbaca. Coba foto lebih dekat atau ketik manual." tetapi tombol tetap aktif karena model server bisa membaca lebih baik.
+- **Layar share tidak langsung mengekstrak** (penyimpangan kecil dari draf alur): AI baru dipanggil saat pengguna menekan "Lanjut ke konfirmasi" → share yang dibatalkan tidak memotong kuota.
+- `source` tugas: `text` / `share_text` / `photo` / `share_image` sesuai jenis & asal sesi.
+- Unggah gagal → pesan offline + "Coba lagi"; path yang sudah terunggah disimpan sehingga "Coba lagi" tidak mengunggah ulang.
+- Android: intent filter `SEND` untuk `text/plain` dan `image/*`, `launchMode="singleTask"` (syarat `receive_sharing_intent`). iOS: izin kamera/galeri ditambahkan; **Share Extension iOS belum** (butuh target Xcode + App Group, dijadwalkan bersama rilis iOS).
+
+Backend: lihat docs/07 (`type: "photo"`). Validasi media sebelum memotong kuota; idempotensi foto memakai kunci `media:<path>`.
+
+Belum / risiko:
+- **Belum diuji di HP nyata:** kamera, ML Kit, share dari WhatsApp (cold start & saat app terbuka), emulator Storage dari HP.
+- **Akurasi baca foto model sungguhan belum diukur** — dataset eval belum punya sampel foto; masih menunggu kredensial Gemini (lihat S4).
+- Unggahan yang batal di tengah (pengguna keluar layar setelah unggah) meninggalkan file di Storage sampai `purgeExpiredMedia` (S7) — fungsi itu perlu juga membersihkan file tanpa capture.

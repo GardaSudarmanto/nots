@@ -112,6 +112,8 @@ export const extractRequestSchema = z.object({
   clientNow: z.iso.datetime({ offset: true }),
   timezone: z.string().min(1).max(64),
   promptVersion: z.string().max(16).optional(),
+  /** Teks OCR perangkat (pratinjau ML Kit) untuk foto — opsional. */
+  ocrHint: z.string().max(10_000).optional(),
 });
 
 export type ExtractRequest = z.infer<typeof extractRequestSchema>;

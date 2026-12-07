@@ -88,12 +88,17 @@ class _CaptureTextScreenState extends ConsumerState<CaptureTextScreen> {
                     value: 2,
                     icon: Icon(Icons.photo_camera_outlined),
                     label: Text('Foto'),
-                    enabled: false,
                   ),
                 ],
                 selected: const {0},
                 showSelectedIcon: false,
-                onSelectionChanged: (_) {},
+                onSelectionChanged: analyzing
+                    ? null
+                    : (s) {
+                        if (s.first != 2) return;
+                        ref.read(captureProvider.notifier).startPhoto();
+                        context.pushReplacement(Routes.capturePhoto);
+                      },
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
@@ -132,26 +137,26 @@ class _CaptureTextScreenState extends ConsumerState<CaptureTextScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              _Hint(
+              CaptureHint(
                 icon: Icons.tips_and_updates_outlined,
                 text: 'Di WhatsApp: tekan lama pesan → Salin, lalu tekan Tempel di sini.',
               ),
               const SizedBox(height: AppSpacing.xs),
-              _Hint(
+              CaptureHint(
                 icon: Icons.verified_user_outlined,
                 text: 'Belum jadi pengingat sebelum kamu cek & setujui di langkah berikutnya.',
               ),
               if (state.phase == CapturePhase.failed &&
                   state.failure != null) ...[
                 const SizedBox(height: AppSpacing.lg),
-                _FailureCard(
+                CaptureFailureCard(
                   failure: state.failure!,
                   onRetry: state.failure!.retryable ? _submit : null,
                 ),
               ],
               const SizedBox(height: AppSpacing.xl),
               if (analyzing)
-                const _Analyzing()
+                const AnalyzingIndicator()
               else
                 FilledButton.icon(
                   key: CaptureTextScreen.submitKey,
@@ -175,8 +180,8 @@ class _CaptureTextScreenState extends ConsumerState<CaptureTextScreen> {
   }
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint({required this.icon, required this.text});
+class CaptureHint extends StatelessWidget {
+  const CaptureHint({required this.icon, required this.text, super.key});
 
   final IconData icon;
   final String text;
@@ -195,8 +200,8 @@ class _Hint extends StatelessWidget {
   }
 }
 
-class _Analyzing extends StatelessWidget {
-  const _Analyzing();
+class AnalyzingIndicator extends StatelessWidget {
+  const AnalyzingIndicator({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -225,8 +230,12 @@ class _Analyzing extends StatelessWidget {
   }
 }
 
-class _FailureCard extends StatelessWidget {
-  const _FailureCard({required this.failure, required this.onRetry});
+class CaptureFailureCard extends StatelessWidget {
+  const CaptureFailureCard({
+    required this.failure,
+    required this.onRetry,
+    super.key,
+  });
 
   final ExtractionFailure failure;
   final VoidCallback? onRetry;

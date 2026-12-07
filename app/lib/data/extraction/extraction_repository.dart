@@ -7,6 +7,8 @@ import '../../domain/extraction.dart';
 
 enum CaptureOrigin { inApp, share }
 
+enum CaptureKind { text, photo }
+
 /// Klien `extractTasks` (docs/07). Dipakai layar Tangkap Teks di Sprint 5.
 abstract interface class ExtractionRepository {
   /// Ekstraksi dari teks. [captureId] sama = re-extract (tidak memotong
@@ -14,6 +16,18 @@ abstract interface class ExtractionRepository {
   Future<ExtractionResult> extractText({
     required String captureId,
     required String text,
+    required DateTime now,
+    CaptureOrigin origin = CaptureOrigin.inApp,
+    CaptureKind kind = CaptureKind.text,
+  });
+
+  /// Ekstraksi dari foto yang sudah diunggah ke [storagePath]. [ocrHint] =
+  /// teks OCR perangkat (pratinjau). Ekstrak ulang dari teks OCR yang diedit
+  /// memakai [extractText] dengan `kind: photo` dan captureId sama.
+  Future<ExtractionResult> extractPhoto({
+    required String captureId,
+    required String storagePath,
+    required String ocrHint,
     required DateTime now,
     CaptureOrigin origin = CaptureOrigin.inApp,
   });
@@ -50,15 +64,38 @@ class FunctionsExtractionRepository implements ExtractionRepository {
     required String text,
     required DateTime now,
     CaptureOrigin origin = CaptureOrigin.inApp,
-  }) async {
-    final data = await _call('extractTasks', {
-      'captureId': captureId,
-      'type': 'text',
-      'origin': origin == CaptureOrigin.share ? 'share' : 'in_app',
-      'text': text,
-      'clientNow': isoWithOffset(now),
-      'timezone': await _timezone(),
-    });
+    CaptureKind kind = CaptureKind.text,
+  }) async => _extract({
+    'captureId': captureId,
+    'type': kind.name,
+    'origin': _origin(origin),
+    'text': text,
+    'clientNow': isoWithOffset(now),
+    'timezone': await _timezone(),
+  });
+
+  @override
+  Future<ExtractionResult> extractPhoto({
+    required String captureId,
+    required String storagePath,
+    required String ocrHint,
+    required DateTime now,
+    CaptureOrigin origin = CaptureOrigin.inApp,
+  }) async => _extract({
+    'captureId': captureId,
+    'type': 'photo',
+    'origin': _origin(origin),
+    'storagePath': storagePath,
+    'ocrHint': ocrHint,
+    'clientNow': isoWithOffset(now),
+    'timezone': await _timezone(),
+  });
+
+  static String _origin(CaptureOrigin o) =>
+      o == CaptureOrigin.share ? 'share' : 'in_app';
+
+  Future<ExtractionResult> _extract(Map<String, Object?> body) async {
+    final data = await _call('extractTasks', body);
     try {
       return parseExtractionResponse(data);
     } on FormatException {

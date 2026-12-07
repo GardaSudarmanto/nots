@@ -79,3 +79,13 @@ export function buildUserPromptV1(ctx: PromptContext, text: string): string {
     '"""',
   ].join("\n");
 }
+
+/** Foto: model membaca gambar (ocrText) sekaligus mengekstrak tugas (ADR-04). */
+export function buildPhotoPromptV1(ctx: PromptContext): string {
+  return [
+    `Waktu sekarang: ${ctx.clientNow} (${ctx.weekdayToday}, tanggal ${ctx.localDate}), zona ${ctx.timezone}.`,
+    "Jenis masukan: foto (pengumuman, slide, papan tulis, atau tulisan tangan).",
+    "Baca SEMUA teks pada gambar ke \"ocrText\" (pertahankan baris), lalu ekstrak tugas dari teks itu.",
+    "Jika tidak ada teks yang terbaca, \"ocrText\" = null dan \"tasks\" = [].",
+  ].join("\n");
+}

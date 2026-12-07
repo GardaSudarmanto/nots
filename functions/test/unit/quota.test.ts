@@ -20,13 +20,13 @@ const capture = (over: Partial<CaptureState> = {}): CaptureState => ({
   createdAtMs: NOW - 60_000,
   extractCount: 1,
   status: "done",
-  sourceText: "teks lama",
+  requestKey: "teks lama",
   ...over,
 });
 
 describe("decideQuota (FR-15/16)", () => {
   it("pertama kali: potong kuota & mulai jendela rate limit", () => {
-    expect(decideQuota({ usage: null, capture: null, limit: 30, nowMs: NOW, text: "a" })).toEqual({
+    expect(decideQuota({ usage: null, capture: null, limit: 30, nowMs: NOW, requestKey: "a" })).toEqual({
       kind: "run",
       charge: true,
       next: { extractions: 1, windowStartMs: NOW, windowCount: 1 },
@@ -34,22 +34,22 @@ describe("decideQuota (FR-15/16)", () => {
   });
 
   it("ekstraksi ke-31 paket gratis ditolak", () => {
-    const d = decideQuota({ usage: usage({ extractions: 30 }), capture: null, limit: 30, nowMs: NOW, text: "a" });
+    const d = decideQuota({ usage: usage({ extractions: 30 }), capture: null, limit: 30, nowMs: NOW, requestKey: "a" });
     expect(d).toEqual({ kind: "reject", reason: "QUOTA_EXCEEDED" });
   });
 
   it(`> ${RATE_LIMIT_PER_MINUTE}/menit ditolak; jendela baru setelah 60 dtk`, () => {
     const busy = usage({ windowStartMs: NOW - 30_000, windowCount: RATE_LIMIT_PER_MINUTE });
-    expect(decideQuota({ usage: busy, capture: null, limit: 30, nowMs: NOW, text: "a" })).toEqual({
+    expect(decideQuota({ usage: busy, capture: null, limit: 30, nowMs: NOW, requestKey: "a" })).toEqual({
       kind: "reject",
       reason: "RATE_LIMITED",
     });
-    const later = decideQuota({ usage: busy, capture: null, limit: 30, nowMs: NOW + 31_000, text: "a" });
+    const later = decideQuota({ usage: busy, capture: null, limit: 30, nowMs: NOW + 31_000, requestKey: "a" });
     expect(later).toMatchObject({ kind: "run", next: { windowCount: 1, windowStartMs: NOW + 31_000 } });
   });
 
   it("teks sama untuk capture selesai → replay (idempoten, tanpa biaya)", () => {
-    const d = decideQuota({ usage: usage(), capture: capture(), limit: 30, nowMs: NOW, text: "teks lama" });
+    const d = decideQuota({ usage: usage(), capture: capture(), limit: 30, nowMs: NOW, requestKey: "teks lama" });
     expect(d).toEqual({ kind: "replay" });
   });
 
@@ -59,7 +59,7 @@ describe("decideQuota (FR-15/16)", () => {
       capture: capture(),
       limit: 30,
       nowMs: NOW,
-      text: "teks diedit",
+      requestKey: "teks diedit",
     });
     expect(d).toMatchObject({ kind: "run", charge: false, next: { extractions: 30 } });
   });
@@ -70,7 +70,7 @@ describe("decideQuota (FR-15/16)", () => {
       capture: capture({ extractCount: MAX_FREE_REEXTRACTS + 1 }),
       limit: 30,
       nowMs: NOW,
-      text: "lagi",
+      requestKey: "lagi",
     });
     expect(many).toMatchObject({ kind: "run", charge: true });
     const old = decideQuota({
@@ -78,7 +78,7 @@ describe("decideQuota (FR-15/16)", () => {
       capture: capture({ createdAtMs: NOW - REEXTRACT_WINDOW_MS - 1 }),
       limit: 30,
       nowMs: NOW,
-      text: "lagi",
+      requestKey: "lagi",
     });
     expect(old).toMatchObject({ kind: "run", charge: true });
   });
@@ -89,7 +89,7 @@ describe("decideQuota (FR-15/16)", () => {
       capture: capture({ status: "failed" }),
       limit: 30,
       nowMs: NOW,
-      text: "teks lama",
+      requestKey: "teks lama",
     });
     expect(d).toMatchObject({ kind: "run", charge: true });
   });

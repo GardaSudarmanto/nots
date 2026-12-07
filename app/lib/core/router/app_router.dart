@@ -1,11 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/auth/auth_providers.dart';
 import '../../domain/app_user.dart';
+import '../../features/capture/capture_photo_screen.dart';
 import '../../features/capture/capture_text_screen.dart';
 import '../../features/capture/review_screen.dart';
+import '../../features/capture/share_screen.dart';
 import '../../features/create/create_screen.dart';
 import '../../features/onboarding/splash_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
@@ -44,6 +48,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.captureText,
         builder: (_, _) => const CaptureTextScreen(),
       ),
+      GoRoute(
+        path: Routes.capturePhoto,
+        builder: (_, state) => CapturePhotoScreen(
+          initialImage: state.extra is Uint8List
+              ? state.extra! as Uint8List
+              : null,
+        ),
+      ),
+      GoRoute(path: Routes.share, builder: (_, _) => const ShareScreen()),
       GoRoute(
         path: Routes.captureReview,
         builder: (_, _) => const ReviewScreen(),

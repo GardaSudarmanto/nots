@@ -17,7 +17,9 @@ export class HeuristicProvider implements AiProvider {
 
   async generate(req: AiRequest): Promise<AiResponse> {
     if (!req.context) throw new AiUnavailableError("heuristic butuh context");
-    const { text, localDate } = req.context;
+    // Foto: heuristik tidak bisa membaca gambar — memakai teks OCR perangkat
+    // (ocrHint) yang dikirim app. Hanya untuk emulator/demo.
+    const { text, localDate, isPhoto } = req.context;
     const tasks = text
       .split(SPLIT_RE)
       .map((s) => s.trim())
@@ -42,7 +44,7 @@ export class HeuristicProvider implements AiProvider {
         };
       });
     return {
-      text: JSON.stringify({ transcript: null, ocrText: null, tasks }),
+      text: JSON.stringify({ transcript: null, ocrText: isPhoto ? text : null, tasks }),
       tokensIn: 0,
       tokensOut: 0,
       model: "heuristic",

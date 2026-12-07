@@ -36,7 +36,8 @@ export interface CaptureState {
   /** Jumlah ekstraksi yang sudah dijalankan untuk capture ini. */
   extractCount: number;
   status: "pending" | "done" | "failed";
-  sourceText: string;
+  /** Kunci permintaan: teks, atau `media:<storagePath>` untuk foto/suara. */
+  requestKey: string;
 }
 
 export type QuotaDecision =
@@ -50,13 +51,14 @@ export function decideQuota(args: {
   capture: CaptureState | null;
   limit: number;
   nowMs: number;
-  text: string;
+  /** Kunci permintaan sekarang (lihat [CaptureState.requestKey]). */
+  requestKey: string;
 }): QuotaDecision {
-  const { capture, limit, nowMs, text } = args;
+  const { capture, limit, nowMs, requestKey } = args;
   const usage = args.usage ?? { extractions: 0, windowStartMs: 0, windowCount: 0 };
 
-  // Panggilan ulang (mis. retry jaringan) dengan teks sama → idempoten.
-  if (capture && capture.status === "done" && capture.sourceText === text) {
+  // Panggilan ulang (mis. retry jaringan) dengan isi sama → idempoten.
+  if (capture && capture.status === "done" && capture.requestKey === requestKey) {
     return { kind: "replay" };
   }
 

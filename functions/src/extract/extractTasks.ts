@@ -1,8 +1,10 @@
 /**
- * Callable `extractTasks` — docs/07-api.md. Sprint 4: hanya `type: "text"`
- * (suara & foto menyusul di S6/S7).
+ * Callable `extractTasks` — docs/07-api.md.
+ * S4: teks. S6: foto (gambar di Storage → model multimodal, ADR-04).
+ * Suara menyusul di S7.
  */
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import * as logger from "firebase-functions/logger";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
@@ -12,7 +14,7 @@ import { DEFAULT_TIMEZONE, REGION } from "../common/config";
 import { hashUid } from "../common/log";
 import { type CaptureState, decideQuota, type Plan, PLAN_LIMITS, type UsageState } from "../quota/quota";
 import { isValidTimeZone, monthKey, startOfNextMonthUtc } from "./dates";
-import { AiBadOutputError, runTextExtraction } from "./pipeline";
+import { AiBadOutputError, type ExtractResult, runPhotoExtraction, runTextExtraction } from "./pipeline";
 import {
   type ExtractRequest,
   extractRequestSchema,
@@ -24,6 +26,11 @@ import {
 
 /** App Check wajib di produksi; emulator tidak punya token perangkat asli. */
 const ENFORCE_APP_CHECK = process.env.FUNCTIONS_EMULATOR !== "true";
+
+/** Sama dengan storage.rules. */
+export const MAX_MEDIA_BYTES = 3 * 1024 * 1024;
+/** Media dihapus otomatis setelah ini (FR-41, D-07 opsi a). */
+export const MEDIA_RETENTION_DAYS = 30;
 
 function fail(code: ConstructorParameters<typeof HttpsError>[0], reason: string, message: string): never {
   throw new HttpsError(code, message, { reason });
@@ -44,6 +51,11 @@ export const extractTasks = onCall(
   },
 );
 
+/** Apa yang dikirim ke model untuk satu permintaan. */
+type Work =
+  | { mode: "text"; text: string }
+  | { mode: "photo"; storagePath: string; image: { mimeType: string; base64: string }; ocrHint: string };
+
 /** Inti handler — diekspor untuk test integrasi tanpa lapisan HTTP. */
 export async function handleExtract(
   uid: string,
@@ -51,8 +63,11 @@ export async function handleExtract(
   deps: { provider: AiProvider; now: Date },
 ): Promise<ExtractResponse> {
   const req = validate(data);
-  const text = req.text!.trim();
   const timezone = isValidTimeZone(req.timezone) ? req.timezone : DEFAULT_TIMEZONE;
+  // Media diunduh & diperiksa SEBELUM kuota dipotong.
+  const work = await prepareWork(uid, req);
+  const requestKey = work.mode === "text" ? work.text : `media:${work.storagePath}`;
+
   const db = getFirestore();
   const userRef = db.doc(`users/${uid}`);
   const usageRef = db.doc(`users/${uid}/usage/${monthKey(deps.now, timezone)}`);
@@ -71,7 +86,7 @@ export async function handleExtract(
     const usage = usageSnap.exists ? readUsage(usageSnap.data()!) : null;
     const capture = captureSnap.exists ? readCapture(captureSnap.data()!) : null;
 
-    const decision = decideQuota({ usage, capture, limit, nowMs, text });
+    const decision = decideQuota({ usage, capture, limit, nowMs, requestKey });
     if (decision.kind === "reject") return { decision, limit, used: usage?.extractions ?? 0 };
     if (decision.kind === "replay") {
       return {
@@ -79,6 +94,7 @@ export async function handleExtract(
         limit,
         used: usage?.extractions ?? 0,
         proposals: captureSnap.get("proposals") as Proposal[],
+        sourceText: String(captureSnap.get("sourceText") ?? ""),
       };
     }
 
@@ -93,14 +109,23 @@ export async function handleExtract(
       },
       { merge: true },
     );
+    const media =
+      work.mode === "photo"
+        ? {
+            storagePath: work.storagePath,
+            mediaExpiresAt: Timestamp.fromMillis(nowMs + MEDIA_RETENTION_DAYS * 86_400_000),
+          }
+        : {};
     tx.set(
       captureRef,
       {
         type: req.type,
         origin: req.origin,
-        sourceText: text,
-        storagePath: null,
-        mediaExpiresAt: null,
+        ...(work.mode === "text" ? { sourceText: work.text } : {}),
+        // Capture baru tanpa media: tetap tulis null agar bentuk dokumen tetap.
+        ...(capture ? {} : { sourceText: work.mode === "text" ? work.text : "", storagePath: null, mediaExpiresAt: null }),
+        ...media,
+        requestKey,
         status: "pending",
         extractCount: (capture?.extractCount ?? 0) + 1,
         charged: decision.charge,
@@ -129,20 +154,20 @@ export async function handleExtract(
     fail("resource-exhausted", "RATE_LIMITED", "Pelan-pelan dulu ya, coba lagi sebentar.");
   }
   if (gate.decision.kind === "replay") {
-    return { captureId: req.captureId, sourceText: text, proposals: gate.proposals ?? [], quota };
+    return { captureId: req.captureId, sourceText: gate.sourceText ?? "", proposals: gate.proposals ?? [], quota };
   }
   const charged = gate.decision.charge;
 
   // 2. Panggil AI di luar transaksi (bisa sampai 20 dtk).
   try {
-    const result = await runTextExtraction(deps.provider, {
-      captureId: req.captureId,
-      text,
-      clientNow: req.clientNow,
-      timezone,
-    });
+    const base = { captureId: req.captureId, clientNow: req.clientNow, timezone };
+    const result: ExtractResult =
+      work.mode === "text"
+        ? await runTextExtraction(deps.provider, { ...base, text: work.text })
+        : await runPhotoExtraction(deps.provider, { ...base, image: work.image, ocrHint: work.ocrHint });
     await captureRef.update({
       status: "done",
+      sourceText: result.sourceText,
       proposals: result.proposals,
       model: `${result.model}@prompt-${result.promptVersion}`,
       tokensIn: result.tokensIn,
@@ -150,9 +175,11 @@ export async function handleExtract(
       latencyMs: result.latencyMs,
       updatedAt: FieldValue.serverTimestamp(),
     });
-    // NFR-24: log metrik saja, tanpa isi pesan.
+    // NFR-24: log metrik saja, tanpa isi pesan/gambar.
     logger.info("extract_done", {
       uid: hashUid(uid),
+      type: req.type,
+      mode: work.mode,
       model: result.model,
       prompt: result.promptVersion,
       proposals: result.proposals.length,
@@ -162,20 +189,18 @@ export async function handleExtract(
       latencyMs: result.latencyMs,
       attempts: result.attempts,
       charged,
-      chars: text.length,
+      chars: result.sourceText.length,
     });
-    return { captureId: req.captureId, sourceText: text, proposals: result.proposals, quota };
+    return { captureId: req.captureId, sourceText: result.sourceText, proposals: result.proposals, quota };
   } catch (err) {
     // 3. Gagal → kembalikan kuota.
     await Promise.all([
       captureRef.update({ status: "failed", updatedAt: FieldValue.serverTimestamp() }),
-      charged
-        ? usageRef.update({ extractions: FieldValue.increment(-1) })
-        : Promise.resolve(),
+      charged ? usageRef.update({ extractions: FieldValue.increment(-1) }) : Promise.resolve(),
     ]);
     if (err instanceof AiBadOutputError) {
       logger.warn("extract_bad_output", { uid: hashUid(uid), error: err.message });
-      fail("internal", "AI_BAD_OUTPUT", "AI belum bisa membaca pesan ini. Coba lagi atau isi manual.");
+      fail("internal", "AI_BAD_OUTPUT", "AI belum bisa membaca ini. Coba lagi atau isi manual.");
     }
     if (err instanceof AiUnavailableError) {
       logger.warn("extract_ai_unavailable", { uid: hashUid(uid), error: err.message });
@@ -189,13 +214,51 @@ function validate(data: unknown): ExtractRequest {
   const parsed = extractRequestSchema.safeParse(data);
   if (!parsed.success) fail("invalid-argument", "BAD_REQUEST", "Permintaan tidak valid.");
   const req = parsed.data;
-  if (req.type !== "text") {
-    fail("invalid-argument", "BAD_MEDIA", "Suara & foto belum didukung di versi ini.");
+  if (req.type === "voice") {
+    fail("invalid-argument", "BAD_MEDIA", "Suara belum didukung di versi ini.");
+  }
+  // Foto tanpa teks = ekstraksi dari gambar; dengan teks = ekstrak ulang dari
+  // hasil OCR yang sudah diedit pengguna (FR-16).
+  if (req.type === "photo" && !req.text?.trim()) {
+    if (!req.storagePath) fail("invalid-argument", "BAD_MEDIA", "Foto belum terunggah.");
+    return req;
   }
   const text = req.text?.trim() ?? "";
   if (text.length < TEXT_MIN) fail("invalid-argument", "TEXT_TOO_SHORT", "Teksnya terlalu pendek.");
   if (text.length > TEXT_MAX) fail("invalid-argument", "TEXT_TOO_LONG", `Teks maksimal ${TEXT_MAX} karakter.`);
   return req;
+}
+
+const MEDIA_PATH = /^captures\/([^/]+)\/([^/]+)\.(jpg|jpeg|png|webp)$/;
+
+async function prepareWork(uid: string, req: ExtractRequest): Promise<Work> {
+  if (req.type === "text" || req.text?.trim()) return { mode: "text", text: req.text!.trim() };
+
+  // Path harus milik pengguna & capture ini — cegah membaca file orang lain.
+  const path = req.storagePath!;
+  const m = MEDIA_PATH.exec(path);
+  if (!m || m[1] !== uid || m[2] !== req.captureId) {
+    fail("invalid-argument", "BAD_MEDIA", "Lokasi foto tidak valid.");
+  }
+  const file = getStorage().bucket().file(path);
+  let meta: { size?: string | number; contentType?: string };
+  try {
+    [meta] = await file.getMetadata();
+  } catch {
+    fail("invalid-argument", "BAD_MEDIA", "Foto tidak ditemukan. Coba unggah ulang.");
+  }
+  const size = Number(meta.size ?? 0);
+  const mimeType = meta.contentType ?? "";
+  if (!mimeType.startsWith("image/") || size <= 0 || size > MAX_MEDIA_BYTES) {
+    fail("invalid-argument", "BAD_MEDIA", "Foto tidak didukung atau terlalu besar.");
+  }
+  const [bytes] = await file.download();
+  return {
+    mode: "photo",
+    storagePath: path,
+    image: { mimeType, base64: bytes.toString("base64") },
+    ocrHint: (req.ocrHint ?? "").slice(0, TEXT_MAX),
+  };
 }
 
 function readUsage(d: FirebaseFirestore.DocumentData): UsageState {
@@ -211,19 +274,16 @@ function readCapture(d: FirebaseFirestore.DocumentData): CaptureState {
     createdAtMs: (d.createdAt as Timestamp | undefined)?.toMillis() ?? 0,
     extractCount: Number(d.extractCount ?? 0),
     status: d.status,
-    sourceText: String(d.sourceText ?? ""),
+    requestKey: String(d.requestKey ?? d.sourceText ?? ""),
   };
 }
 
 /** Callable `getQuota` — docs/07. */
-export const getQuota = onCall(
-  { region: REGION, enforceAppCheck: ENFORCE_APP_CHECK },
-  async (request) => {
-    const uid = request.auth?.uid;
-    if (!uid) fail("unauthenticated", "AUTH", "Masuk dulu.");
-    return readQuota(uid, new Date());
-  },
-);
+export const getQuota = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) fail("unauthenticated", "AUTH", "Masuk dulu.");
+  return readQuota(uid, new Date());
+});
 
 export async function readQuota(uid: string, now: Date) {
   const db = getFirestore();

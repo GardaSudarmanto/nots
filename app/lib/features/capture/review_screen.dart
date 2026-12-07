@@ -128,6 +128,7 @@ class ReviewScreen extends ConsumerWidget {
             offsets: state.offsets.toList(),
             now: now,
             captureId: state.captureId,
+            source: state.taskSource,
           ),
     ];
     final anyReminder = tasks.any((t) => t.reminderOffsetsMin.isNotEmpty);

@@ -230,3 +230,53 @@ describe("koleksi khusus backend", () => {
     await assertFails(getDoc(doc(as(ALICE), "subscriptions/s1")));
   });
 });
+
+/**
+ * Kontrak app ↔ rules: bentuk dokumen persis seperti yang ditulis
+ * FirestoreTaskRepository (app/lib/data/tasks/firestore_task_repository.dart).
+ * Bila salah satu sisi berubah, test ini harus ikut diperbarui.
+ */
+describe("kontrak dengan FirestoreTaskRepository (Sprint 2)", () => {
+  const appCreate = {
+    title: "Tugas modul 4",
+    course: null,
+    notes: null,
+    dueAt: due,
+    allDay: true,
+    reminders: [
+      { offsetMin: 1440, fireAt: Timestamp.fromDate(new Date("2026-12-10T16:59:00Z")) },
+      { offsetMin: 180, fireAt: Timestamp.fromDate(new Date("2026-12-11T13:59:00Z")) },
+    ],
+    searchText: "tugas modul 4",
+    status: "active",
+    source: "manual",
+    captureId: null,
+    aiAssisted: false,
+    completedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const later = Timestamp.fromDate(new Date("2026-12-07T08:00:00Z"));
+  const taskRef = () => doc(as(ALICE), `users/${ALICE}/tasks/app1`);
+
+  it("create (buat manual) diterima", async () => {
+    await assertSucceeds(setDoc(taskRef(), appCreate));
+  });
+
+  it("update (edit), setDone, setDone(false), delete, restore diterima", async () => {
+    await assertSucceeds(setDoc(taskRef(), appCreate));
+    const { status: _s, source: _src, captureId: _c, aiAssisted: _a, completedAt: _ca, createdAt: _cr, ...editable } = appCreate;
+    await assertSucceeds(updateDoc(taskRef(), { ...editable, title: "Kuis", course: "PBO", updatedAt: later }));
+    await assertSucceeds(updateDoc(taskRef(), { status: "done", completedAt: later, updatedAt: later }));
+    await assertSucceeds(updateDoc(taskRef(), { status: "active", completedAt: null, updatedAt: later }));
+    await assertSucceeds(updateDoc(taskRef(), { status: "deleted", updatedAt: later }));
+    await assertSucceeds(updateDoc(taskRef(), { status: "active", completedAt: null, updatedAt: later }));
+  });
+
+  it("menolak tipe salah pada field opsional", async () => {
+    await assertFails(setDoc(taskRef(), { ...appCreate, aiAssisted: "tidak" }));
+    await assertFails(setDoc(taskRef(), { ...appCreate, completedAt: "kemarin" }));
+    await assertFails(setDoc(taskRef(), { ...appCreate, captureId: 42 }));
+    await assertFails(setDoc(taskRef(), { ...appCreate, updatedAt: "sekarang" }));
+  });
+});

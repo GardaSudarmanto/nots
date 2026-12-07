@@ -49,5 +49,10 @@ CI (GitHub Actions) menjalankan semuanya di setiap PR: [.github/workflows](.gith
 
 ## Status
 
-**Sprint 1 — Fondasi** ✅ kerangka app, flavors, tema, login Google, `onUserCreate`, Security Rules v1 + test, CI.
-Berikutnya **Sprint 2**: model Task, daftar dari Firestore offline, buat manual. Lihat [docs/12-roadmap-sprint.md](docs/12-roadmap-sprint.md).
+| Sprint | Status | Isi |
+|--------|--------|-----|
+| S1 Fondasi | ✅ | kerangka app, flavors, tema, login Google, `onUserCreate`, Security Rules v1 + test, CI |
+| S2 Data & daftar | ✅ | model Task, repository Firestore offline-first, Daftar + filter (Hari ini/Besok/7 hari/Semua/Selesai), buat manual, detail/edit/hapus/selesai dengan Urungkan |
+| S3 Notifikasi | ⏭ berikutnya | `ReminderScheduler`, notifikasi lokal, Snooze/Selesai dari notifikasi |
+
+Catatan implementasi & penyimpangan dari dokumen: [docs/dev/sprint-log.md](docs/dev/sprint-log.md). Roadmap: [docs/12-roadmap-sprint.md](docs/12-roadmap-sprint.md).

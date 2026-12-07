@@ -10,6 +10,8 @@ import '../../features/onboarding/welcome_screen.dart';
 import '../../features/reminders/reminders_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/shell/home_shell.dart';
+import '../../features/tasks/task_detail_screen.dart';
+import '../../features/tasks/task_form_screen.dart';
 import 'routes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -34,6 +36,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
+      // Urutan penting: /tasks/new harus sebelum /tasks/:id.
+      GoRoute(path: Routes.newTask, builder: (_, _) => const TaskFormScreen()),
+      GoRoute(
+        path: '/tasks/:id',
+        builder: (_, state) =>
+            TaskDetailScreen(taskId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            builder: (_, state) =>
+                TaskFormScreen(taskId: state.pathParameters['id']),
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => HomeShell(navigationShell: shell),
         branches: [

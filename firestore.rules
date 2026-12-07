@@ -55,7 +55,12 @@ service cloud.firestore {
         && d.allDay is bool
         && d.reminders is list && d.reminders.size() <= 5
         && d.status in ['active', 'done', 'deleted']
-        && d.source in ['text', 'voice', 'photo', 'share_text', 'share_image', 'manual'];
+        && d.source in ['text', 'voice', 'photo', 'share_text', 'share_image', 'manual']
+        && (!('aiAssisted' in d) || d.aiAssisted is bool)
+        && (!('captureId' in d) || d.captureId == null || (d.captureId is string && d.captureId.size() <= 64))
+        && (!('completedAt' in d) || d.completedAt == null || d.completedAt is timestamp)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
     }
 
     match /users/{uid} {

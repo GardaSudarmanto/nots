@@ -11,6 +11,8 @@ import 'core/env/firebase_options.dart';
 import 'core/env/flavor.dart';
 import 'data/auth/auth_providers.dart';
 import 'data/auth/firebase_auth_repository.dart';
+import 'data/tasks/firestore_task_repository.dart';
+import 'data/tasks/task_providers.dart';
 
 /// Client ID OAuth tipe "Web" dari project Firebase — wajib untuk
 /// google_sign_in v7 di Android. Isi via --dart-define.
@@ -54,6 +56,13 @@ Future<void> bootstrap(Flavor flavor) async {
             auth: auth,
             googleSignIn: googleSignIn,
             supportsEmulatorSignIn: config.useEmulator,
+          ),
+        ),
+        taskRepositoryProvider.overrideWithValue(
+          FirestoreTaskRepository(
+            firestore,
+            // Ditolak rules / gagal sinkron. Crashlytics menyusul (Sprint 8).
+            onWriteError: (e, st) => debugPrint('Task write gagal: $e'),
           ),
         ),
       ],

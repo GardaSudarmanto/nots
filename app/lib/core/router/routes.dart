@@ -8,6 +8,11 @@ abstract final class Routes {
   static const reminders = '/reminders';
   static const create = '/create';
   static const settings = '/settings';
+
+  // Layar penuh di luar bottom nav.
+  static const newTask = '/tasks/new';
+  static String taskDetail(String id) => '/tasks/$id';
+  static String editTask(String id) => '/tasks/$id/edit';
 }
 
 /// Aturan redirect berbasis status login. Fungsi murni agar mudah dites.

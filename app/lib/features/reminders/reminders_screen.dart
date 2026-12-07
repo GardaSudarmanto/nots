@@ -4,45 +4,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/utils/clock.dart';
 import '../../core/utils/greeting.dart';
 import '../../data/auth/auth_providers.dart';
+import '../../data/tasks/task_providers.dart';
+import '../../domain/task.dart';
+import '../../domain/task_logic.dart';
+import '../tasks/task_card.dart';
+import '../tasks/task_feedback.dart';
 
-enum ReminderFilter {
-  today('Hari ini'),
-  tomorrow('Besok'),
-  week('7 hari'),
-  all('Semua');
-
-  const ReminderFilter(this.label);
-  final String label;
-}
-
-final reminderFilterProvider =
-    NotifierProvider<_FilterNotifier, ReminderFilter>(_FilterNotifier.new);
-
-class _FilterNotifier extends Notifier<ReminderFilter> {
-  @override
-  ReminderFilter build() => ReminderFilter.today;
-
-  void select(ReminderFilter f) => state = f;
-}
-
-/// Jam saat ini — di-override di test agar sapaan deterministik.
-final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
-
-/// Layar 2 — Daftar Pengingat. Sprint 1: kerangka + state kosong.
-/// Data tugas dari Firestore menyusul di Sprint 2 (US-4.1).
+/// Layar 2 — Daftar Pengingat (US-4.1).
 class RemindersScreen extends ConsumerWidget {
   const RemindersScreen({super.key});
+
+  static const newTaskButtonKey = Key('reminders.newTask');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
     final now = ref.watch(clockProvider)();
     final filter = ref.watch(reminderFilterProvider);
+    final allTasks = ref.watch(tasksProvider);
+    final filtered = ref.watch(filteredTasksProvider);
     final theme = Theme.of(context);
+    final hasAnyTask = allTasks.value?.isNotEmpty ?? false;
 
     return Scaffold(
+      floatingActionButton: hasAnyTask
+          ? FloatingActionButton.extended(
+              key: newTaskButtonKey,
+              onPressed: () => context.push(Routes.newTask),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Pengingat baru'),
+            )
+          : null,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
@@ -73,35 +68,155 @@ class RemindersScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      for (final f in ReminderFilter.values)
-                        ChoiceChip(
-                          label: Text(f.label),
-                          selected: f == filter,
-                          onSelected: (_) => ref
-                              .read(reminderFilterProvider.notifier)
-                              .select(f),
-                        ),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final f in ReminderFilter.values)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.sm,
+                            ),
+                            child: ChoiceChip(
+                              label: Text(f.label),
+                              selected: f == filter,
+                              onSelected: (_) => ref
+                                  .read(reminderFilterProvider.notifier)
+                                  .select(f),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: _EmptyState(),
+            ...filtered.when(
+              loading: () => const [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: CircularProgressIndicator(semanticsLabel: 'Memuat'),
+                  ),
+                ),
+              ],
+              error: (_, _) => const [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _Message(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Gagal memuat tugas.',
+                    body: 'Periksa koneksi lalu buka ulang aplikasi.',
+                  ),
+                ),
+              ],
+              data: (tasks) => tasks.isEmpty
+                  ? [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: hasAnyTask
+                            ? _EmptyForFilter(filter: filter)
+                            : const _FirstRunEmpty(),
+                      ),
+                    ]
+                  : [
+                      SliverPadding(
+                        // Ruang bawah agar kartu terakhir tidak tertutup FAB.
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          0,
+                          AppSpacing.lg,
+                          96,
+                        ),
+                        sliver: SliverList.separated(
+                          itemCount: tasks.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (context, i) =>
+                              _taskCard(context, ref, tasks[i], now),
+                        ),
+                      ),
+                    ],
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _taskCard(BuildContext context, WidgetRef ref, Task t, DateTime now) {
+    return TaskCard(
+      key: ValueKey(t.id),
+      task: t,
+      now: now,
+      onTap: () => context.push(Routes.taskDetail(t.id)),
+      onToggleDone: (done) => setDoneWithUndo(context, ref, t, done: done),
+    );
+  }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+class _FirstRunEmpty extends StatelessWidget {
+  const _FirstRunEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Message(
+      icon: Icons.inbox_outlined,
+      title: 'Belum ada tugas.',
+      body: 'Tempel pesan dari grup untuk mulai.',
+      action: FilledButton.icon(
+        key: RemindersScreen.newTaskButtonKey,
+        onPressed: () => context.push(Routes.newTask),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Pengingat baru'),
+      ),
+    );
+  }
+}
+
+class _EmptyForFilter extends StatelessWidget {
+  const _EmptyForFilter({required this.filter});
+
+  final ReminderFilter filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, body) = switch (filter) {
+      ReminderFilter.today => (
+        'Tidak ada tugas hari ini.',
+        'Santai dulu, atau cek tab "7 hari".',
+      ),
+      ReminderFilter.tomorrow => ('Besok kosong.', 'Belum ada tenggat besok.'),
+      ReminderFilter.week => (
+        'Seminggu ini aman.',
+        'Tidak ada tenggat 7 hari ke depan.',
+      ),
+      ReminderFilter.all => ('Semua tugas sudah beres.', 'Mantap! 🎉'),
+      ReminderFilter.done => (
+        'Belum ada tugas selesai.',
+        'Centang tugas yang sudah kamu kerjakan.',
+      ),
+    };
+    return _Message(
+      icon: Icons.check_circle_outline_rounded,
+      title: title,
+      body: body,
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -111,25 +226,19 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
-            Icons.inbox_outlined,
-            size: 64,
-            color: AppColors.textSecondary,
-          ),
+          Icon(icon, size: 64, color: AppColors.textSecondary),
           const SizedBox(height: AppSpacing.lg),
-          Text('Belum ada tugas.', style: theme.textTheme.titleLarge),
+          Text(title, style: theme.textTheme.titleLarge),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Tempel pesan dari grup untuk mulai.',
+            body,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
-          const SizedBox(height: AppSpacing.xl),
-          FilledButton.icon(
-            onPressed: () => context.go(Routes.create),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Pengingat baru'),
-          ),
+          if (action != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            action!,
+          ],
         ],
       ),
     );

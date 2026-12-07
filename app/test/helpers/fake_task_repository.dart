@@ -44,6 +44,8 @@ class FakeTaskRepository implements TaskRepository {
       reminders: computeReminders(d.dueAt, d.reminderOffsetsMin),
       status: TaskStatus.active,
       source: d.source,
+      captureId: d.captureId,
+      aiAssisted: d.aiAssisted,
       createdAt: now,
       updatedAt: now,
     );

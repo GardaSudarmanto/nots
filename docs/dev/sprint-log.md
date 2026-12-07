@@ -82,3 +82,26 @@ Belum / risiko:
 - Model default `gemini-2.5-flash-lite` perlu dicek ketersediaan & harganya saat deploy.
 - iOS: App Attest butuh *entitlement* di Xcode (belum, iOS di bulan 8–9).
 - Test emulator kini menjalankan `npm run build` dulu (emulator Functions memuat `lib/`).
+
+## Sprint 5 — Konfirmasi end-to-end ✅ (alur) · ⏳ (akurasi prompt)
+
+Selesai: US-2.1 (Tangkap teks), US-3.1 (tinjau & ubah), US-3.2 (pilihan pengingat), US-3.3 (setujui & jadwalkan), US-3.4 (tenggat tanpa jam).
+
+Alur: tab Buat → **Teks** → tempel (tombol Tempel / ketik) → **Ekstrak dan tinjau** → "AI menganalisis…" → **Tinjau Hasil** → **Setujui dan jadwalkan** → Daftar + toast "N pengingat dijadwalkan 🎉".
+
+Keputusan implementasi:
+- **Sesi tangkap** (`captureProvider`) hidup lintas layar Tangkap & Tinjau dan memegang `captureId`. "Ubah teks" lalu ekstrak lagi memakai `captureId` yang sama → re-extract gratis ≤ 10 menit (FR-16). Sesi baru tiap kali dibuka dari tab Buat dan setelah disetujui.
+- **Logika tinjau murni** (`domain/review_logic.dart`): usulan → `ProposalDraft` yang bisa diedit. "Perlu dicek" hilang per alasan saat pengguna menanganinya sendiri (pilih tanggal → alasan tanggal selesai; pilih jam → "Jam tidak disebut" selesai). Setujui aktif bila semua yang dicentang punya judul & tanggal yang belum lewat.
+- **Pilihan pengingat global** untuk semua usulan (1 hari / 3 jam / 1 jam; default 1 hari + 3 jam). Per tugas, pengingat yang sudah lewat otomatis dilewati; chip yang tidak berlaku untuk usulan mana pun dinonaktifkan dengan keterangan.
+- Tugas hasil AI disimpan dengan `source: text`, `captureId`, `aiAssisted: true` (rules sudah mengizinkan; ditambah test kontrak).
+- Offline: AI butuh internet → pesan "Butuh internet… Isi manual bisa offline" + tombol **Isi manual saja**. Setelah usulan ada, menyetujui tetap offline-first (tersimpan lokal, notifikasi langsung terjadwal).
+- Kuota habis → pesan + sisa kuota, tanpa "Coba lagi"; AI sibuk/offline → "Coba lagi". 0 usulan → "Tidak ketemu tugas di pesan ini" + **Isi manual** / **Ubah teks**.
+- Kartu menampilkan kutipan teks asal (`sourceSpan`) dan ada panel **Teks asli** agar pengguna bisa mencocokkan.
+
+Ditemukan lewat test: `ListView` tidak membangun tombol di luar layar (diganti `SingleChildScrollView`); `PopScope` mengubah provider saat rute dibongkar `context.go` (dipindah ke layar Tangkap setelah `push` kembali).
+
+Belum:
+- **Iterasi prompt sampai akurasi ≥ 85% belum dilakukan** — masih menunggu kredensial Gemini/Vertex dan dataset ≥ 70 teks (lihat Sprint 4). Alur bisa dicoba penuh di emulator (penyedia heuristik).
+- Target "alur lengkap teks < 30 dtk" perlu diukur di HP nyata dengan model sungguhan.
+- "Hasil AI salah?" (US-7.1) di Sprint 9; pilihan pengingat "Kustom" (Should) belum.
+- Pengingat bawaan belum dibaca dari profil (`defaultReminderOffsets`) — sama seperti form manual.

@@ -113,6 +113,8 @@ class TaskDraft {
     this.course,
     this.notes,
     this.source = TaskSource.manual,
+    this.captureId,
+    this.aiAssisted = false,
   });
 
   final String title;
@@ -122,4 +124,10 @@ class TaskDraft {
   final bool allDay;
   final List<int> reminderOffsetsMin;
   final TaskSource source;
+
+  /// Capture asal (usulan AI), null untuk buat manual.
+  final String? captureId;
+
+  /// Tugas berasal dari usulan AI yang disetujui pengguna (US-3.3).
+  final bool aiAssisted;
 }

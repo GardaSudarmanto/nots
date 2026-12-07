@@ -11,6 +11,8 @@ abstract final class Routes {
 
   // Layar penuh di luar bottom nav.
   static const newTask = '/tasks/new';
+  static const captureText = '/capture/text';
+  static const captureReview = '/capture/review';
   static String taskDetail(String id) => '/tasks/$id';
   static String editTask(String id) => '/tasks/$id/edit';
 }

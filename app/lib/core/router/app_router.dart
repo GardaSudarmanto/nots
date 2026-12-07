@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/auth/auth_providers.dart';
 import '../../domain/app_user.dart';
+import '../../features/capture/capture_text_screen.dart';
+import '../../features/capture/review_screen.dart';
 import '../../features/create/create_screen.dart';
 import '../../features/onboarding/splash_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
@@ -38,6 +40,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       // Urutan penting: /tasks/new harus sebelum /tasks/:id.
       GoRoute(path: Routes.newTask, builder: (_, _) => const TaskFormScreen()),
+      GoRoute(
+        path: Routes.captureText,
+        builder: (_, _) => const CaptureTextScreen(),
+      ),
+      GoRoute(
+        path: Routes.captureReview,
+        builder: (_, _) => const ReviewScreen(),
+      ),
       GoRoute(
         path: '/tasks/:id',
         builder: (_, state) =>

@@ -67,6 +67,30 @@ void main() {
     },
   );
 
+  test('usulan AI yang disetujui menyimpan captureId & aiAssisted', () async {
+    final id = repo.create(
+      uid,
+      TaskDraft(
+        title: 'Kuis',
+        dueAt: due,
+        allDay: false,
+        reminderOffsetsMin: const [180],
+        source: TaskSource.text,
+        captureId: 'cap-1',
+        aiAssisted: true,
+      ),
+      now: now,
+    );
+    await pumpEventQueue();
+    final d = await raw(id);
+    expect(d['source'], 'text');
+    expect(d['captureId'], 'cap-1');
+    expect(d['aiAssisted'], isTrue);
+    final back = (await repo.getTask(uid, id))!;
+    expect(back.aiAssisted, isTrue);
+    expect(back.captureId, 'cap-1');
+  });
+
   test('watchTasks memetakan balik & menyembunyikan yang dihapus', () async {
     final id = repo.create(uid, draft, now: now);
     final doneId = repo.create(uid, draft, now: now);

@@ -273,6 +273,17 @@ describe("kontrak dengan FirestoreTaskRepository (Sprint 2)", () => {
     await assertSucceeds(updateDoc(taskRef(), { status: "active", completedAt: null, updatedAt: later }));
   });
 
+  it("tugas dari usulan AI yang disetujui (Sprint 5) diterima", async () => {
+    await assertSucceeds(
+      setDoc(taskRef(), {
+        ...appCreate,
+        source: "text",
+        captureId: "3f1c2b9e-8a4d-4e7b-9c1d-2a3b4c5d6e7f",
+        aiAssisted: true,
+      }),
+    );
+  });
+
   it("snooze dari notifikasi (Sprint 3) diterima", async () => {
     await assertSucceeds(setDoc(taskRef(), appCreate));
     const [first, second] = appCreate.reminders;

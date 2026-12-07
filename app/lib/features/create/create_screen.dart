@@ -1,18 +1,21 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
+import '../capture/capture_controller.dart';
 
-/// Tab Buat. Sprint 2: tulis manual aktif; tangkap teks/suara/foto menyusul
-/// (Sprint 5–7). Jalur manual selalu tersedia, juga saat AI gagal (US-2.5).
-class CreateScreen extends StatelessWidget {
+/// Tab Buat. Sprint 5: Teks (AI) aktif; suara/foto menyusul (Sprint 6–7).
+/// Jalur manual selalu tersedia, juga saat AI gagal (US-2.5).
+class CreateScreen extends ConsumerWidget {
   const CreateScreen({super.key});
 
   static const manualKey = Key('create.manual');
+  static const textKey = Key('create.text');
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Buat pengingat')),
@@ -25,11 +28,15 @@ class CreateScreen extends StatelessWidget {
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.lg),
-          const _Option(
+          _Option(
+            key: textKey,
             icon: Icons.content_paste_rounded,
             title: 'Teks',
             subtitle: 'Tempel pesan dari grup atau LMS',
-            comingSoon: true,
+            onTap: () {
+              ref.read(captureProvider.notifier).reset();
+              context.push(Routes.captureText);
+            },
           ),
           const _Option(
             icon: Icons.mic_none_rounded,

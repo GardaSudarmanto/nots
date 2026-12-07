@@ -92,7 +92,10 @@ void main() {
       await pumpSignedIn(t);
       await t.tap(find.text('Buat'));
       await t.pumpAndSettle();
-      expect(find.textContaining('segera hadir'), findsNWidgets(3));
+      expect(
+        find.textContaining('segera hadir'),
+        findsNWidgets(2),
+      ); // Teks aktif (S5)
 
       await t.tap(find.byKey(CreateScreen.manualKey));
       await t.pumpAndSettle();

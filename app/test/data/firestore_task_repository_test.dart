@@ -71,9 +71,8 @@ void main() {
     final id = repo.create(uid, draft, now: now);
     final doneId = repo.create(uid, draft, now: now);
     final delId = repo.create(uid, draft, now: now);
-    repo
-      ..setDone(uid, doneId, done: true, now: now)
-      ..delete(uid, delId, now: now);
+    await repo.setDone(uid, doneId, done: true, now: now);
+    await repo.delete(uid, delId, now: now);
     await pumpEventQueue();
 
     final tasks = await repo.watchTasks(uid).first;
@@ -96,7 +95,7 @@ void main() {
       final id = repo.create(uid, draft, now: now);
       final later = now.add(const Duration(hours: 1));
       final newDue = DateTime(2026, 12, 12, 10);
-      repo.update(
+      await repo.update(
         uid,
         id,
         TaskDraft(
@@ -125,19 +124,49 @@ void main() {
 
   test('setDone(false) & restore mengosongkan completedAt', () async {
     final id = repo.create(uid, draft, now: now);
-    repo.setDone(uid, id, done: true, now: now);
+    await repo.setDone(uid, id, done: true, now: now);
     await pumpEventQueue();
     expect((await raw(id))['completedAt'], isNotNull);
 
-    repo.setDone(uid, id, done: false, now: now);
+    await repo.setDone(uid, id, done: false, now: now);
     await pumpEventQueue();
     expect((await raw(id))['completedAt'], isNull);
     expect((await raw(id))['status'], 'active');
 
-    repo.delete(uid, id, now: now);
-    repo.restore(uid, id, now: now);
+    await repo.delete(uid, id, now: now);
+    await repo.restore(uid, id, now: now);
     await pumpEventQueue();
     expect((await raw(id))['status'], 'active');
+  });
+
+  test(
+    'setDone ke dokumen yang tidak ada tidak melempar (error dialihkan)',
+    () async {
+      await expectLater(
+        repo.setDone(uid, 'tidak-ada', done: true, now: now),
+        completes,
+      );
+    },
+  );
+
+  test('snooze menandai satu pengingat & tersimpan ke Firestore', () async {
+    final id = repo.create(uid, draft, now: now);
+    await pumpEventQueue();
+    final until = DateTime(2026, 12, 10, 23, 59).add(const Duration(hours: 1));
+    await repo.snooze(uid, id, offsetMin: 1440, until: until, now: now);
+
+    final d = await raw(id);
+    final reminders = (d['reminders'] as List).cast<Map<String, dynamic>>();
+    expect((reminders[0]['snoozedUntil'] as Timestamp).toDate(), until);
+    expect(reminders[1].containsKey('snoozedUntil'), isFalse);
+
+    final t = (await repo.getTask(uid, id))!;
+    expect(t.reminders.first.effectiveFireAt, until);
+    expect(t.reminders.last.effectiveFireAt, t.reminders.last.fireAt);
+  });
+
+  test('getTask: null untuk dokumen yang tidak ada', () async {
+    expect(await repo.getTask(uid, 'tidak-ada'), isNull);
   });
 
   test('tugas pengguna lain tidak ikut terbaca', () async {
@@ -153,7 +182,7 @@ void main() {
       onWriteError: (e, _) => captured = e,
     );
     // Update dokumen yang tidak ada → Firestore melempar not-found.
-    failing.setDone(uid, 'tidak-ada', done: true, now: now);
+    await failing.setDone(uid, 'tidak-ada', done: true, now: now);
     await pumpEventQueue();
     expect(captured, isNotNull);
   });

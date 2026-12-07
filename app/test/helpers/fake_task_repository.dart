@@ -52,7 +52,39 @@ class FakeTaskRepository implements TaskRepository {
   }
 
   @override
-  void update(String uid, String taskId, TaskDraft d, {required DateTime now}) {
+  Future<Task?> getTask(String uid, String taskId) async {
+    final t = _tasks[taskId];
+    return t == null || t.status == TaskStatus.deleted ? null : t;
+  }
+
+  @override
+  Future<void> snooze(
+    String uid,
+    String taskId, {
+    required int offsetMin,
+    required DateTime until,
+    required DateTime now,
+  }) async {
+    final t = _tasks[taskId];
+    if (t == null) return;
+    _tasks[taskId] = _copy(
+      t,
+      reminders: [
+        for (final r in t.reminders)
+          r.offsetMin == offsetMin ? r.snoozed(until) : r,
+      ],
+      updatedAt: now,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> update(
+    String uid,
+    String taskId,
+    TaskDraft d, {
+    required DateTime now,
+  }) async {
     final old = _tasks[taskId]!;
     _tasks[taskId] = _copy(
       old,
@@ -68,12 +100,12 @@ class FakeTaskRepository implements TaskRepository {
   }
 
   @override
-  void setDone(
+  Future<void> setDone(
     String uid,
     String taskId, {
     required bool done,
     required DateTime now,
-  }) {
+  }) async {
     _setStatus(
       taskId,
       done ? TaskStatus.done : TaskStatus.active,
@@ -83,12 +115,18 @@ class FakeTaskRepository implements TaskRepository {
   }
 
   @override
-  void delete(String uid, String taskId, {required DateTime now}) =>
-      _setStatus(taskId, TaskStatus.deleted, now);
+  Future<void> delete(
+    String uid,
+    String taskId, {
+    required DateTime now,
+  }) async => _setStatus(taskId, TaskStatus.deleted, now);
 
   @override
-  void restore(String uid, String taskId, {required DateTime now}) =>
-      _setStatus(taskId, TaskStatus.active, now);
+  Future<void> restore(
+    String uid,
+    String taskId, {
+    required DateTime now,
+  }) async => _setStatus(taskId, TaskStatus.active, now);
 
   void _setStatus(
     String id,

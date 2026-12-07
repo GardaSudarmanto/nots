@@ -10,6 +10,7 @@ import '../../data/auth/auth_providers.dart';
 import '../../data/tasks/task_providers.dart';
 import '../../domain/task.dart';
 import '../../domain/task_logic.dart';
+import '../notifications/notification_permission.dart';
 import '../tasks/task_card.dart';
 import '../tasks/task_feedback.dart';
 
@@ -59,6 +60,10 @@ class RemindersScreen extends ConsumerWidget {
                     'Ini tugas yang perlu kamu ingat.',
                     style: theme.textTheme.bodyMedium,
                   ),
+                  if (hasAnyTask) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    const NotificationStatusBanner(),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   const TextField(
                     enabled: false, // aktif di Sprint 7 (US-4.2)

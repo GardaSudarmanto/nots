@@ -1,16 +1,22 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
-import 'core/env/firebase_options.dart';
+import 'core/env/firebase_init.dart';
 import 'core/env/flavor.dart';
 import 'data/auth/auth_providers.dart';
 import 'data/auth/firebase_auth_repository.dart';
+import 'data/notifications/background_handler.dart';
+import 'data/notifications/local_notification_gateway.dart';
+import 'data/notifications/notification_gateway.dart';
+import 'data/notifications/notification_providers.dart';
+import 'data/prefs/app_prefs.dart';
 import 'data/tasks/firestore_task_repository.dart';
 import 'data/tasks/task_providers.dart';
 
@@ -23,20 +29,10 @@ Future<void> bootstrap(Flavor flavor) async {
   final config = AppConfig.fromEnvironment(flavor);
 
   await initializeDateFormatting('id_ID');
-  await Firebase.initializeApp(options: firebaseOptionsFor(config));
-
+  // Emulator + offline-first (FR-25) diatur di initFirebase — dipakai juga
+  // oleh background handler notifikasi.
+  final firestore = await initFirebase(config);
   final auth = FirebaseAuth.instance;
-  final firestore = FirebaseFirestore.instance;
-
-  if (config.useEmulator) {
-    await auth.useAuthEmulator(AppConfig.emulatorHost, 9099);
-    firestore.useFirestoreEmulator(AppConfig.emulatorHost, 8080);
-  }
-  // Offline-first (FR-25): cache lokal tanpa batas ukuran.
-  firestore.settings = const Settings(
-    persistenceEnabled: true,
-    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-  );
 
   final googleSignIn = GoogleSignIn.instance;
   if (!config.useEmulator) {
@@ -47,10 +43,33 @@ Future<void> bootstrap(Flavor flavor) async {
     );
   }
 
+  // Notifikasi lokal (Sprint 3). Ketukan saat app berjalan dialirkan ke
+  // ReminderSyncHost; tombol aksi saat app di latar → background handler.
+  final notificationTaps = StreamController<NotificationTap>.broadcast();
+  final plugin = FlutterLocalNotificationsPlugin();
+  await LocalNotificationGateway.initialize(
+    plugin,
+    onTap: (r) {
+      final tap = tapFromResponse(r);
+      if (tap != null) notificationTaps.add(tap);
+    },
+    onBackgroundTap: notificationBackgroundHandler,
+  );
+  final launch = await plugin.getNotificationAppLaunchDetails();
+  final launchResponse = (launch?.didNotificationLaunchApp ?? false)
+      ? launch?.notificationResponse
+      : null;
+  final launchTap = launchResponse == null
+      ? null
+      : tapFromResponse(launchResponse);
+
+  final prefs = await SharedAppPrefs.create();
+
   runApp(
     ProviderScope(
       overrides: [
         appConfigProvider.overrideWithValue(config),
+        appPrefsProvider.overrideWithValue(prefs),
         authRepositoryProvider.overrideWithValue(
           FirebaseAuthRepository(
             auth: auth,
@@ -65,6 +84,11 @@ Future<void> bootstrap(Flavor flavor) async {
             onWriteError: (e, st) => debugPrint('Task write gagal: $e'),
           ),
         ),
+        notificationGatewayProvider.overrideWithValue(
+          LocalNotificationGateway(plugin),
+        ),
+        notificationTapsProvider.overrideWithValue(notificationTaps.stream),
+        launchNotificationTapProvider.overrideWithValue(launchTap),
       ],
       child: const NotsApp(),
     ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/env/flavor.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/notifications/reminder_sync_host.dart';
 
 final appConfigProvider = Provider<AppConfig>(
   (_) => throw UnimplementedError('appConfigProvider belum di-override'),
@@ -20,6 +21,7 @@ class NotsApp extends ConsumerWidget {
       debugShowCheckedModeBanner: config.flavor.showDebugBanner,
       theme: buildAppTheme(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => ReminderSyncHost(child: child!),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

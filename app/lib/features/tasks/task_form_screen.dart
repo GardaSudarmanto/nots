@@ -10,6 +10,7 @@ import '../../core/utils/due_format.dart';
 import '../../data/tasks/task_providers.dart';
 import '../../domain/task.dart';
 import '../../domain/task_logic.dart';
+import '../notifications/notification_permission.dart';
 
 /// Buat manual (US-2.5) & edit tugas (US-4.3). [taskId] null = buat baru.
 class TaskFormScreen extends ConsumerWidget {
@@ -138,15 +139,22 @@ class _TaskFormState extends ConsumerState<_TaskForm> {
     if (picked != null) setState(() => _time = picked);
   }
 
-  void _save() {
+  Future<void> _save() async {
     final now = ref.read(clockProvider)();
     final draft = _draft;
     final errors = validateDraft(draft, now: now, isNew: _isNew);
     setState(() => _errors = errors);
     if (errors.isNotEmpty) return;
 
-    final actions = ref.read(taskActionsProvider);
     final messenger = ScaffoldMessenger.of(context);
+    // US-1.2: pre-prompt izin saat pertama kali menyimpan pengingat.
+    // Penyimpanan tetap jalan walau izin ditolak.
+    final notificationsOn = draft.reminderOffsetsMin.isEmpty
+        ? true
+        : await ensureNotificationPermission(context, ref);
+    if (!mounted) return;
+
+    final actions = ref.read(taskActionsProvider);
     if (_isNew) {
       actions.create(draft);
       // Pastikan tugas baru terlihat di daftar.
@@ -156,13 +164,16 @@ class _TaskFormState extends ConsumerState<_TaskForm> {
     } else {
       actions.update(widget.initial!.id, draft);
     }
+    final message = switch ((_isNew, notificationsOn)) {
+      (_, false) => 'Tersimpan, tapi notifikasi mati — pengingat tidak muncul.',
+      (true, true) when draft.reminderOffsetsMin.isNotEmpty =>
+        'Pengingat dijadwalkan 🎉',
+      (true, true) => 'Tugas disimpan.',
+      (false, true) => 'Perubahan disimpan.',
+    };
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(_isNew ? 'Tugas disimpan 🎉' : 'Perubahan disimpan.'),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
     if (_isNew) {
       context.go(Routes.reminders);
     } else {

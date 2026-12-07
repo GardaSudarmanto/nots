@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/clock.dart';
@@ -61,12 +63,14 @@ class TaskActions {
   final String _uid;
   final DateTime Function() _now;
 
+  // UI tidak menunggu konfirmasi server (offline-first) → unawaited.
   String create(TaskDraft d) => _repo.create(_uid, d, now: _now());
-  void update(String id, TaskDraft d) => _repo.update(_uid, id, d, now: _now());
+  void update(String id, TaskDraft d) =>
+      unawaited(_repo.update(_uid, id, d, now: _now()));
   void setDone(String id, {required bool done}) =>
-      _repo.setDone(_uid, id, done: done, now: _now());
-  void delete(String id) => _repo.delete(_uid, id, now: _now());
-  void restore(String id) => _repo.restore(_uid, id, now: _now());
+      unawaited(_repo.setDone(_uid, id, done: done, now: _now()));
+  void delete(String id) => unawaited(_repo.delete(_uid, id, now: _now()));
+  void restore(String id) => unawaited(_repo.restore(_uid, id, now: _now()));
 }
 
 final taskActionsProvider = Provider<TaskActions>((ref) {

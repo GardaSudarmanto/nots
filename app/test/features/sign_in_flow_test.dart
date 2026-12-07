@@ -88,6 +88,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('naya@contoh.nots.id'), findsOneWidget);
 
+    await t.scrollUntilVisible(
+      find.byKey(SettingsScreen.signOutKey),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await t.tap(find.byKey(SettingsScreen.signOutKey));
     await t.pumpAndSettle();
 

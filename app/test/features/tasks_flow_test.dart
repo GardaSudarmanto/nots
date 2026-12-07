@@ -63,7 +63,7 @@ void main() {
       expect(saved.allDay, isTrue);
       expect(saved.reminders.map((r) => r.offsetMin), [1440, 180]);
 
-      expect(find.text('Tugas disimpan 🎉'), findsOneWidget);
+      expect(find.text('Pengingat dijadwalkan 🎉'), findsOneWidget);
       expect(find.text('Laporan praktikum modul 3'), findsOneWidget);
       expect(find.text('Basis Data · Besok 23.59'), findsOneWidget);
       final besok = t.widget<ChoiceChip>(

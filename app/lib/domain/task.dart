@@ -24,23 +24,41 @@ extension TaskSourceWire on TaskSource {
 }
 
 /// Satu pengingat: [offsetMin] menit sebelum tenggat, berbunyi di [fireAt].
+/// Bila di-snooze dari notifikasi, berbunyi lagi di [snoozedUntil].
 class Reminder {
-  const Reminder({required this.offsetMin, required this.fireAt});
+  const Reminder({
+    required this.offsetMin,
+    required this.fireAt,
+    this.snoozedUntil,
+  });
 
   final int offsetMin;
   final DateTime fireAt;
+  final DateTime? snoozedUntil;
+
+  /// Waktu pengingat ini akan (atau seharusnya) berbunyi.
+  DateTime get effectiveFireAt => snoozedUntil ?? fireAt;
+
+  Reminder snoozed(DateTime until) =>
+      Reminder(offsetMin: offsetMin, fireAt: fireAt, snoozedUntil: until);
 
   @override
   bool operator ==(Object other) =>
       other is Reminder &&
       other.offsetMin == offsetMin &&
-      other.fireAt.isAtSameMomentAs(fireAt);
+      other.fireAt.isAtSameMomentAs(fireAt) &&
+      other.snoozedUntil?.millisecondsSinceEpoch ==
+          snoozedUntil?.millisecondsSinceEpoch;
 
   @override
-  int get hashCode => Object.hash(offsetMin, fireAt.millisecondsSinceEpoch);
+  int get hashCode => Object.hash(
+    offsetMin,
+    fireAt.millisecondsSinceEpoch,
+    snoozedUntil?.millisecondsSinceEpoch,
+  );
 
   @override
-  String toString() => 'Reminder($offsetMin, $fireAt)';
+  String toString() => 'Reminder($offsetMin, $fireAt, snooze: $snoozedUntil)';
 }
 
 class Task {

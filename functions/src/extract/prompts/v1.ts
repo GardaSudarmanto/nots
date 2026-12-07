@@ -80,6 +80,16 @@ export function buildUserPromptV1(ctx: PromptContext, text: string): string {
   ].join("\n");
 }
 
+/** Suara: model mentranskrip audio sekaligus mengekstrak tugas (ADR-04). */
+export function buildVoicePromptV1(ctx: PromptContext): string {
+  return [
+    `Waktu sekarang: ${ctx.clientNow} (${ctx.weekdayToday}, tanggal ${ctx.localDate}), zona ${ctx.timezone}.`,
+    "Jenis masukan: suara (rekaman singkat, bahasa Indonesia informal, bisa bercampur bahasa daerah/Inggris).",
+    'Tulis transkrip lengkap ke "transcript" dalam bahasa aslinya, lalu ekstrak tugas dari transkrip itu.',
+    'Jika tidak ada ucapan yang jelas, "transcript" = null dan "tasks" = [].',
+  ].join("\n");
+}
+
 /** Foto: model membaca gambar (ocrText) sekaligus mengekstrak tugas (ADR-04). */
 export function buildPhotoPromptV1(ctx: PromptContext): string {
   return [

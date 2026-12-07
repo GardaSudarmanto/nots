@@ -8,10 +8,10 @@ export interface AiRequest {
   user: string;
   /** JSON Schema untuk structured output. */
   responseSchema: object;
-  /** Gambar (foto pengumuman/papan tulis) untuk model multimodal. */
+  /** Gambar (foto) atau audio (rekaman suara) untuk model multimodal. */
   media?: { mimeType: string; base64: string };
   /** Data mentah untuk penyedia non-LLM (heuristik); diabaikan LLM. */
-  context?: { text: string; localDate: string; isPhoto?: boolean };
+  context?: { text: string; localDate: string; mediaKind?: "photo" | "voice" };
 }
 
 export interface AiResponse {

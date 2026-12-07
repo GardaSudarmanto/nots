@@ -248,6 +248,7 @@ describe("kontrak dengan FirestoreTaskRepository (Sprint 2)", () => {
       { offsetMin: 180, fireAt: Timestamp.fromDate(new Date("2026-12-11T13:59:00Z")) },
     ],
     searchText: "tugas modul 4",
+    sourceSnippet: null,
     status: "active",
     source: "manual",
     captureId: null,
@@ -280,8 +281,15 @@ describe("kontrak dengan FirestoreTaskRepository (Sprint 2)", () => {
         source: "text",
         captureId: "3f1c2b9e-8a4d-4e7b-9c1d-2a3b4c5d6e7f",
         aiAssisted: true,
+        sourceSnippet: "tugas PBO modul 4 dikumpul jumat jam 23.59",
       }),
     );
+  });
+
+  it("sourceSnippet (Sprint 7) maks 500 karakter", async () => {
+    await assertSucceeds(setDoc(taskRef(), { ...appCreate, sourceSnippet: "a".repeat(500) }));
+    await assertFails(setDoc(taskRef(), { ...appCreate, sourceSnippet: "a".repeat(501) }));
+    await assertFails(setDoc(taskRef(), { ...appCreate, sourceSnippet: 7 }));
   });
 
   it("snooze dari notifikasi (Sprint 3) diterima", async () => {

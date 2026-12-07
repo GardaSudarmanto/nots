@@ -1,4 +1,4 @@
-/// Media tangkapan foto (US-2.3): pilih, kompres, OCR pratinjau, unggah.
+/// Media tangkapan (US-2.2/2.3): pilih & kompres foto, OCR pratinjau, unggah.
 /// Semua lewat antarmuka agar alur bisa dites tanpa kamera/ML Kit/Storage.
 library;
 
@@ -130,11 +130,14 @@ class MlKitOcrService implements OcrService {
 // ---------------------------------------------------------------------------
 
 abstract interface class MediaUploader {
-  /// Mengunggah foto capture; mengembalikan storagePath.
-  Future<String> uploadCaptureImage({
+  /// Mengunggah media capture ke `captures/{uid}/{captureId}.{extension}`;
+  /// mengembalikan storagePath.
+  Future<String> upload({
     required String uid,
     required String captureId,
-    required Uint8List jpeg,
+    required Uint8List bytes,
+    required String extension,
+    required String contentType,
   });
 }
 
@@ -144,15 +147,17 @@ class FirebaseMediaUploader implements MediaUploader {
   final FirebaseStorage _storage;
 
   @override
-  Future<String> uploadCaptureImage({
+  Future<String> upload({
     required String uid,
     required String captureId,
-    required Uint8List jpeg,
+    required Uint8List bytes,
+    required String extension,
+    required String contentType,
   }) async {
-    final path = 'captures/$uid/$captureId.jpg';
+    final path = 'captures/$uid/$captureId.$extension';
     await _storage
         .ref(path)
-        .putData(jpeg, SettableMetadata(contentType: 'image/jpeg'))
+        .putData(bytes, SettableMetadata(contentType: contentType))
         .timeout(const Duration(seconds: 30));
     return path;
   }

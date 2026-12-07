@@ -31,6 +31,9 @@ class FakeExtractionRepository implements ExtractionRepository {
   /// Teks hasil "OCR server" untuk ekstraksi foto (default: ocrHint).
   String? photoSourceText;
 
+  /// Transkrip "server" untuk ekstraksi suara.
+  String? transcript;
+
   @override
   Future<ExtractionResult> extractText({
     required String captureId,
@@ -51,22 +54,29 @@ class FakeExtractionRepository implements ExtractionRepository {
   }
 
   @override
-  Future<ExtractionResult> extractPhoto({
+  Future<ExtractionResult> extractMedia({
+    required CaptureKind kind,
     required String captureId,
     required String storagePath,
-    required String ocrHint,
     required DateTime now,
+    String? ocrHint,
     CaptureOrigin origin = CaptureOrigin.inApp,
   }) async {
-    calls.add((captureId: captureId, text: ocrHint));
+    final hint = ocrHint ?? '';
+    calls.add((captureId: captureId, text: hint));
     log.add((
       captureId: captureId,
-      type: 'photo',
+      type: kind.name,
       origin: origin,
-      text: ocrHint,
+      text: hint,
       storagePath: storagePath,
     ));
-    return _respond(captureId, photoSourceText ?? ocrHint);
+    return _respond(
+      captureId,
+      kind == CaptureKind.voice
+          ? (transcript ?? '')
+          : (photoSourceText ?? hint),
+    );
   }
 
   Future<ExtractionResult> _respond(String captureId, String text) async {

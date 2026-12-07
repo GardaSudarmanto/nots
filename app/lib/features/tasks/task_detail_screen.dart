@@ -107,6 +107,21 @@ class TaskDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             SelectableText(task.notes!, style: theme.textTheme.bodyLarge),
           ],
+          if (task.sourceSnippet != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            Text(switch (task.source) {
+              TaskSource.voice => 'Dari rekaman',
+              TaskSource.photo || TaskSource.shareImage => 'Dari foto',
+              _ => 'Dari pesan',
+            }, style: theme.textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.sm),
+            SelectableText(
+              '“${task.sourceSnippet!}”',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: SafeArea(

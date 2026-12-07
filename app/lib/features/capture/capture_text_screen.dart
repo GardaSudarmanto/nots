@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
 import '../../domain/extraction.dart';
+import '../../data/extraction/extraction_repository.dart';
 import 'capture_controller.dart';
+import 'capture_mode.dart';
 
 /// Layar 3 — Tangkap: Teks (US-2.1).
 class CaptureTextScreen extends ConsumerStatefulWidget {
@@ -71,34 +73,9 @@ class _CaptureTextScreenState extends ConsumerState<CaptureTextScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(
-                    value: 0,
-                    icon: Icon(Icons.content_paste_rounded),
-                    label: Text('Teks'),
-                  ),
-                  ButtonSegment(
-                    value: 1,
-                    icon: Icon(Icons.mic_none_rounded),
-                    label: Text('Suara'),
-                    enabled: false,
-                  ),
-                  ButtonSegment(
-                    value: 2,
-                    icon: Icon(Icons.photo_camera_outlined),
-                    label: Text('Foto'),
-                  ),
-                ],
-                selected: const {0},
-                showSelectedIcon: false,
-                onSelectionChanged: analyzing
-                    ? null
-                    : (s) {
-                        if (s.first != 2) return;
-                        ref.read(captureProvider.notifier).startPhoto();
-                        context.pushReplacement(Routes.capturePhoto);
-                      },
+              CaptureModeSegments(
+                current: CaptureKind.text,
+                enabled: !analyzing,
               ),
               const SizedBox(height: AppSpacing.lg),
               TextField(
@@ -201,7 +178,9 @@ class CaptureHint extends StatelessWidget {
 }
 
 class AnalyzingIndicator extends StatelessWidget {
-  const AnalyzingIndicator({super.key});
+  const AnalyzingIndicator({this.label = 'AI menganalisis…', super.key});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -213,16 +192,16 @@ class AnalyzingIndicator extends StatelessWidget {
           color: AppColors.ai,
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
+            const SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
-            SizedBox(width: AppSpacing.md),
-            Text('AI menganalisis…'),
+            const SizedBox(width: AppSpacing.md),
+            Text(label),
           ],
         ),
       ),

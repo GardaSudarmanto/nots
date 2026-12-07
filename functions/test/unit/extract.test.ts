@@ -5,7 +5,12 @@ import { describe, expect, it } from "vitest";
 
 import { HeuristicProvider } from "../../src/ai/heuristic";
 import { AiUnavailableError, ScriptedProvider } from "../../src/ai/provider";
-import { AiBadOutputError, runPhotoExtraction, runTextExtraction } from "../../src/extract/pipeline";
+import {
+  AiBadOutputError,
+  runPhotoExtraction,
+  runTextExtraction,
+  runVoiceExtraction,
+} from "../../src/extract/pipeline";
 import { MAX_PROPOSALS, postprocess } from "../../src/extract/postprocess";
 import { FEWSHOT_INPUTS_V1, SYSTEM_PROMPT_V1 } from "../../src/extract/prompts/v1";
 import type { ModelTask } from "../../src/extract/schema";
@@ -206,5 +211,36 @@ describe("runPhotoExtraction (S6)", () => {
     const res = await runPhotoExtraction(new HeuristicProvider(), { ...photo, ocrHint: "Kuis Fisika besok jam 8 pagi" });
     expect(res.sourceText).toBe("Kuis Fisika besok jam 8 pagi");
     expect(res.proposals[0]!.dueAt).toBe("2026-12-08T01:00:00.000Z");
+  });
+});
+
+describe("runVoiceExtraction (S7)", () => {
+  const voice = { captureId: "c3", audio: { mimeType: "audio/aac", base64: "AAAA" }, clientNow: NOW, timezone: "Asia/Jakarta" };
+  const spoken = "eh jangan lupa asistensi PKM kamis jam dua siang";
+
+  it("audio dikirim ke model; sourceText = transcript", async () => {
+    const provider = new ScriptedProvider([
+      JSON.stringify({
+        transcript: spoken,
+        ocrText: null,
+        tasks: [task({ title: "Asistensi", course: "PKM", dateExpression: "kamis jam dua siang", dueDate: "2026-12-10", dueTime: "14:00" })],
+      }),
+    ]);
+    const res = await runVoiceExtraction(provider, voice);
+    expect(provider.calls[0]!.media).toEqual(voice.audio);
+    expect(provider.calls[0]!.user).toContain("Jenis masukan: suara");
+    expect(res.sourceText).toBe(spoken);
+    expect(res.proposals[0]!.dueAt).toBe("2026-12-10T07:00:00.000Z");
+  });
+
+  it("tanpa ucapan jelas → transkrip kosong", async () => {
+    const res = await runVoiceExtraction(new ScriptedProvider([JSON.stringify({ transcript: null, tasks: [] })]), voice);
+    expect(res.sourceText).toBe("");
+  });
+
+  it("heuristik tidak bisa mendengar → kosong (emulator)", async () => {
+    const res = await runVoiceExtraction(new HeuristicProvider(), voice);
+    expect(res.sourceText).toBe("");
+    expect(res.proposals).toEqual([]);
   });
 });

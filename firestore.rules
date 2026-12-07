@@ -44,13 +44,14 @@ service cloud.firestore {
       return d.keys().hasAll(['title', 'dueAt', 'allDay', 'reminders', 'status', 'source', 'createdAt', 'updatedAt'])
         && d.keys().hasOnly([
           'title', 'course', 'notes', 'dueAt', 'allDay', 'reminders', 'status',
-          'source', 'captureId', 'aiAssisted', 'aiEdited', 'searchText',
+          'source', 'captureId', 'aiAssisted', 'aiEdited', 'searchText', 'sourceSnippet',
           'completedAt', 'createdAt', 'updatedAt'
         ])
         && d.title is string && d.title.size() > 0 && d.title.size() <= 140
         && (!('course' in d) || d.course == null || (d.course is string && d.course.size() <= 80))
         && (!('notes' in d) || d.notes == null || (d.notes is string && d.notes.size() <= 2000))
         && (!('searchText' in d) || (d.searchText is string && d.searchText.size() <= 4000))
+        && (!('sourceSnippet' in d) || d.sourceSnippet == null || (d.sourceSnippet is string && d.sourceSnippet.size() <= 500))
         && d.dueAt is timestamp
         && d.allDay is bool
         && d.reminders is list && d.reminders.size() <= 5

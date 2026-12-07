@@ -76,6 +76,7 @@ class Task {
     this.notes,
     this.captureId,
     this.aiAssisted = false,
+    this.sourceSnippet,
     this.completedAt,
     this.hasPendingWrites = false,
   });
@@ -93,6 +94,10 @@ class Task {
   final TaskSource source;
   final String? captureId;
   final bool aiAssisted;
+
+  /// Potongan teks asal usulan AI (pesan/OCR/transkrip) — dicari (US-4.2)
+  /// dan ditampilkan di detail.
+  final String? sourceSnippet;
   final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -115,6 +120,7 @@ class TaskDraft {
     this.source = TaskSource.manual,
     this.captureId,
     this.aiAssisted = false,
+    this.sourceSnippet,
   });
 
   final String title;
@@ -130,4 +136,9 @@ class TaskDraft {
 
   /// Tugas berasal dari usulan AI yang disetujui pengguna (US-3.3).
   final bool aiAssisted;
+
+  /// Potongan teks asal (≤ [kMaxSourceSnippet]); dipertahankan saat diedit.
+  final String? sourceSnippet;
 }
+
+const kMaxSourceSnippet = 500;

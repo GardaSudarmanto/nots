@@ -17,25 +17,39 @@ const kCaptureMaxChars = 5000;
 
 enum CapturePhase { editing, analyzing, failed, reviewing }
 
-/// Foto yang sedang ditangkap (US-2.3).
-class CapturePhoto {
-  const CapturePhoto({
-    required this.jpeg,
-    required this.ocrText,
+/// Foto (US-2.3) atau rekaman suara (US-2.2) yang sedang ditangkap.
+class CaptureMedia {
+  const CaptureMedia({
+    required this.bytes,
+    required this.contentType,
+    required this.extension,
+    this.deviceText = '',
+    this.duration,
     this.storagePath,
   });
 
-  /// Sudah dikompres (≤ 1.600 px).
-  final Uint8List jpeg;
+  /// Foto: JPEG terkompres (≤ 1.600 px). Suara: AAC (.m4a).
+  final Uint8List bytes;
+  final String contentType;
+  final String extension;
 
-  /// Hasil OCR perangkat saat foto dipilih (sebelum diedit).
-  final String ocrText;
+  /// Foto: hasil OCR perangkat saat dipilih (sebelum diedit).
+  final String deviceText;
+
+  /// Suara: lama rekaman.
+  final Duration? duration;
 
   /// Terisi setelah diunggah — tidak diunggah ulang saat "Coba lagi".
   final String? storagePath;
 
-  CapturePhoto uploaded(String path) =>
-      CapturePhoto(jpeg: jpeg, ocrText: ocrText, storagePath: path);
+  CaptureMedia uploaded(String path) => CaptureMedia(
+    bytes: bytes,
+    contentType: contentType,
+    extension: extension,
+    deviceText: deviceText,
+    duration: duration,
+    storagePath: path,
+  );
 }
 
 /// Satu sesi Tangkap → Konfirmasi. Hidup lintas layar Tangkap & Tinjau
@@ -46,7 +60,7 @@ class CaptureState {
     this.kind = CaptureKind.text,
     this.origin = CaptureOrigin.inApp,
     this.text = '',
-    this.photo,
+    this.media,
     this.phase = CapturePhase.editing,
     this.failure,
     this.result,
@@ -61,9 +75,10 @@ class CaptureState {
   final CaptureKind kind;
   final CaptureOrigin origin;
 
-  /// Teks tempel/share, atau teks terdeteksi dari foto (bisa diedit).
+  /// Teks tempel/share, teks terdeteksi dari foto, atau transkrip suara
+  /// (bisa diedit).
   final String text;
-  final CapturePhoto? photo;
+  final CaptureMedia? media;
   final CapturePhase phase;
   final ExtractionFailure? failure;
   final ExtractionResult? result;
@@ -77,10 +92,15 @@ class CaptureState {
   bool get tooLong => length > kCaptureMaxChars;
   bool get canSubmit {
     if (phase == CapturePhase.analyzing || tooLong) return false;
-    // Foto: server membaca gambarnya sendiri, teks pratinjau boleh kosong.
-    if (kind == CaptureKind.photo && result == null) return photo != null;
+    // Foto/suara: server membaca medianya sendiri, teks boleh kosong.
+    if (kind != CaptureKind.text && result == null) return media != null;
     return length >= kCaptureMinChars;
   }
+
+  /// Usulan yang ada masih sesuai teks sekarang (transkrip/OCR belum diedit)
+  /// → Tinjau Hasil bisa dibuka tanpa memanggil AI lagi.
+  bool get resultIsCurrent =>
+      result != null && text.trim() == result!.sourceText.trim();
 
   /// Sumber tugas yang disimpan (dok 05).
   TaskSource get taskSource => switch ((kind, origin)) {
@@ -88,11 +108,12 @@ class CaptureState {
     (CaptureKind.text, CaptureOrigin.share) => TaskSource.shareText,
     (CaptureKind.photo, CaptureOrigin.inApp) => TaskSource.photo,
     (CaptureKind.photo, CaptureOrigin.share) => TaskSource.shareImage,
+    (CaptureKind.voice, _) => TaskSource.voice,
   };
 
   CaptureState copyWith({
     String? text,
-    CapturePhoto? photo,
+    CaptureMedia? media,
     CapturePhase? phase,
     ExtractionFailure? failure,
     bool clearFailure = false,
@@ -105,7 +126,7 @@ class CaptureState {
     kind: kind,
     origin: origin,
     text: text ?? this.text,
-    photo: photo ?? this.photo,
+    media: media ?? this.media,
     phase: phase ?? this.phase,
     failure: clearFailure ? null : (failure ?? this.failure),
     result: result ?? this.result,
@@ -135,13 +156,41 @@ class CaptureController extends Notifier<CaptureState> {
         origin: origin,
       );
 
+  /// Sesi suara baru tanpa rekaman (tab Suara).
+  void startVoice() =>
+      state = CaptureState(captureId: newCaptureId(), kind: CaptureKind.voice);
+
   /// Foto baru dipilih → captureId baru (path Storage per capture).
   void setPhoto(Uint8List jpeg, String ocrText) => state = CaptureState(
     captureId: newCaptureId(),
     kind: CaptureKind.photo,
     origin: state.origin,
     text: ocrText,
-    photo: CapturePhoto(jpeg: jpeg, ocrText: ocrText),
+    media: CaptureMedia(
+      bytes: jpeg,
+      contentType: 'image/jpeg',
+      extension: 'jpg',
+      deviceText: ocrText,
+    ),
+    offsets: state.offsets,
+    lastQuota: state.lastQuota,
+  );
+
+  /// Rekaman baru → captureId baru. Transkrip datang dari server.
+  void setVoice(
+    Uint8List bytes, {
+    required Duration duration,
+    String contentType = 'audio/mp4',
+    String extension = 'm4a',
+  }) => state = CaptureState(
+    captureId: newCaptureId(),
+    kind: CaptureKind.voice,
+    media: CaptureMedia(
+      bytes: bytes,
+      contentType: contentType,
+      extension: extension,
+      duration: duration,
+    ),
     offsets: state.offsets,
     lastQuota: state.lastQuota,
   );
@@ -158,9 +207,9 @@ class CaptureController extends Notifier<CaptureState> {
     final s = state;
     try {
       final ExtractionResult result;
-      final photo = s.photo;
-      if (s.kind == CaptureKind.photo && s.result == null && photo != null) {
-        var path = photo.storagePath;
+      final media = s.media;
+      if (s.kind != CaptureKind.text && s.result == null && media != null) {
+        var path = media.storagePath;
         if (path == null) {
           final uid = ref.read(currentUidProvider);
           if (uid == null) {
@@ -169,21 +218,24 @@ class CaptureController extends Notifier<CaptureState> {
           try {
             path = await ref
                 .read(mediaUploaderProvider)
-                .uploadCaptureImage(
+                .upload(
                   uid: uid,
                   captureId: s.captureId,
-                  jpeg: photo.jpeg,
+                  bytes: media.bytes,
+                  extension: media.extension,
+                  contentType: media.contentType,
                 );
           } on Object {
             throw const ExtractionException(ExtractionFailure.offline);
           }
           if (!ref.mounted) return false;
-          state = state.copyWith(photo: photo.uploaded(path));
+          state = state.copyWith(media: media.uploaded(path));
         }
-        result = await repo.extractPhoto(
+        result = await repo.extractMedia(
+          kind: s.kind,
           captureId: s.captureId,
           storagePath: path,
-          ocrHint: s.text.trim(),
+          ocrHint: s.kind == CaptureKind.photo ? s.text.trim() : null,
           now: now,
           origin: s.origin,
         );
@@ -200,8 +252,9 @@ class CaptureController extends Notifier<CaptureState> {
       state = state.copyWith(
         phase: CapturePhase.reviewing,
         result: result,
-        // Foto: teks hasil OCR server bisa diedit lalu diekstrak ulang (FR-16).
-        text: s.kind == CaptureKind.photo && result.sourceText.isNotEmpty
+        // Foto/suara: OCR/transkrip server bisa diedit lalu diekstrak ulang
+        // (FR-16).
+        text: s.kind != CaptureKind.text && result.sourceText.isNotEmpty
             ? result.sourceText
             : null,
         drafts: [

@@ -7,7 +7,7 @@ import '../../domain/extraction.dart';
 
 enum CaptureOrigin { inApp, share }
 
-enum CaptureKind { text, photo }
+enum CaptureKind { text, photo, voice }
 
 /// Klien `extractTasks` (docs/07). Dipakai layar Tangkap Teks di Sprint 5.
 abstract interface class ExtractionRepository {
@@ -21,14 +21,16 @@ abstract interface class ExtractionRepository {
     CaptureKind kind = CaptureKind.text,
   });
 
-  /// Ekstraksi dari foto yang sudah diunggah ke [storagePath]. [ocrHint] =
-  /// teks OCR perangkat (pratinjau). Ekstrak ulang dari teks OCR yang diedit
-  /// memakai [extractText] dengan `kind: photo` dan captureId sama.
-  Future<ExtractionResult> extractPhoto({
+  /// Ekstraksi dari foto/suara yang sudah diunggah ke [storagePath].
+  /// [ocrHint] = teks OCR perangkat (foto saja). Ekstrak ulang dari OCR /
+  /// transkrip yang diedit memakai [extractText] dengan `kind` yang sama dan
+  /// captureId sama.
+  Future<ExtractionResult> extractMedia({
+    required CaptureKind kind,
     required String captureId,
     required String storagePath,
-    required String ocrHint,
     required DateTime now,
+    String? ocrHint,
     CaptureOrigin origin = CaptureOrigin.inApp,
   });
 
@@ -75,21 +77,25 @@ class FunctionsExtractionRepository implements ExtractionRepository {
   });
 
   @override
-  Future<ExtractionResult> extractPhoto({
+  Future<ExtractionResult> extractMedia({
+    required CaptureKind kind,
     required String captureId,
     required String storagePath,
-    required String ocrHint,
     required DateTime now,
+    String? ocrHint,
     CaptureOrigin origin = CaptureOrigin.inApp,
-  }) async => _extract({
-    'captureId': captureId,
-    'type': 'photo',
-    'origin': _origin(origin),
-    'storagePath': storagePath,
-    'ocrHint': ocrHint,
-    'clientNow': isoWithOffset(now),
-    'timezone': await _timezone(),
-  });
+  }) async {
+    assert(kind != CaptureKind.text, 'Teks memakai extractText');
+    return _extract({
+      'captureId': captureId,
+      'type': kind.name,
+      'origin': _origin(origin),
+      'storagePath': storagePath,
+      'ocrHint': ?ocrHint,
+      'clientNow': isoWithOffset(now),
+      'timezone': await _timezone(),
+    });
+  }
 
   static String _origin(CaptureOrigin o) =>
       o == CaptureOrigin.share ? 'share' : 'in_app';

@@ -17,6 +17,13 @@ class FakeTaskRepository implements TaskRepository {
   final _changes = StreamController<void>.broadcast();
   int _nextId = 1;
 
+  /// Menambah tugas awal (sebelum app dipompa).
+  void seed(Iterable<Task> tasks) {
+    for (final t in tasks) {
+      _tasks[t.id] = t;
+    }
+  }
+
   /// Semua tugas termasuk yang deleted (untuk assert).
   Map<String, Task> get all => Map.unmodifiable(_tasks);
 
@@ -46,6 +53,7 @@ class FakeTaskRepository implements TaskRepository {
       source: d.source,
       captureId: d.captureId,
       aiAssisted: d.aiAssisted,
+      sourceSnippet: clipSnippet(d.sourceSnippet),
       createdAt: now,
       updatedAt: now,
     );
@@ -166,6 +174,9 @@ class FakeTaskRepository implements TaskRepository {
     reminders: reminders ?? t.reminders,
     status: status ?? t.status,
     source: t.source,
+    captureId: t.captureId,
+    aiAssisted: t.aiAssisted,
+    sourceSnippet: t.sourceSnippet,
     createdAt: t.createdAt,
     updatedAt: updatedAt ?? t.updatedAt,
     completedAt: status == null ? t.completedAt : completedAt,
@@ -178,6 +189,8 @@ Task makeTask({
   required DateTime dueAt,
   String title = 'Tugas',
   String? course,
+  String? notes,
+  String? sourceSnippet,
   TaskStatus status = TaskStatus.active,
   bool allDay = false,
   List<int> offsets = kDefaultReminderOffsets,
@@ -186,6 +199,8 @@ Task makeTask({
   id: id,
   title: title,
   course: course,
+  notes: notes,
+  sourceSnippet: sourceSnippet,
   dueAt: dueAt,
   allDay: allDay,
   reminders: computeReminders(dueAt, offsets),

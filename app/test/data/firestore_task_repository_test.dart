@@ -43,6 +43,7 @@ void main() {
         'allDay',
         'reminders',
         'searchText',
+        'sourceSnippet',
         'status',
         'source',
         'captureId',
@@ -58,6 +59,7 @@ void main() {
       expect(d['status'], 'active');
       expect(d['source'], 'manual');
       expect(d['searchText'], 'tugas modul 4 pbo');
+      expect(d['sourceSnippet'], isNull);
       final reminders = (d['reminders'] as List).cast<Map<String, dynamic>>();
       expect(reminders.map((r) => r['offsetMin']), [1440, 180]);
       expect(

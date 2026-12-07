@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>NOTS memakai kamera untuk memotret papan tulis, slide, atau pengumuman tugas.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>NOTS memakai mikrofon untuk merekam tugas yang kamu ucapkan.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>NOTS membuka galeri untuk memilih tangkapan layar atau foto pengumuman tugas.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

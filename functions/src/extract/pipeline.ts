@@ -6,7 +6,13 @@
 import type { AiProvider } from "../ai/provider";
 import { localNow, WEEKDAYS_ID } from "./dates";
 import { postprocess } from "./postprocess";
-import { buildPhotoPromptV1, buildUserPromptV1, PROMPT_VERSION, SYSTEM_PROMPT_V1 } from "./prompts/v1";
+import {
+  buildPhotoPromptV1,
+  buildUserPromptV1,
+  buildVoicePromptV1,
+  PROMPT_VERSION,
+  SYSTEM_PROMPT_V1,
+} from "./prompts/v1";
 import { modelOutputSchema, modelResponseJsonSchema, type Proposal } from "./schema";
 
 /** Batas waktu satu panggilan model (docs/07). */
@@ -38,8 +44,15 @@ export interface PhotoInput {
   timezone: string;
 }
 
+export interface VoiceInput {
+  captureId: string;
+  audio: { mimeType: string; base64: string };
+  clientNow: string;
+  timezone: string;
+}
+
 export interface ExtractResult {
-  /** Teks sumber: teks masukan, atau OCR dari model untuk foto. */
+  /** Teks sumber: teks masukan, OCR (foto) atau transkrip (suara) dari model. */
   sourceText: string;
   proposals: Proposal[];
   model: string;
@@ -81,7 +94,18 @@ export function runPhotoExtraction(
   return run(provider, { ...input, kind: "photo" }, opts);
 }
 
-type RunInput = (ExtractInput & { kind: "text" }) | (PhotoInput & { kind: "photo" });
+export function runVoiceExtraction(
+  provider: AiProvider,
+  input: VoiceInput,
+  opts: { timeoutMs?: number; clock?: () => number } = {},
+): Promise<ExtractResult> {
+  return run(provider, { ...input, kind: "voice" }, opts);
+}
+
+type RunInput =
+  | (ExtractInput & { kind: "text" })
+  | (PhotoInput & { kind: "photo" })
+  | (VoiceInput & { kind: "voice" });
 
 async function run(
   provider: AiProvider,
@@ -98,7 +122,19 @@ async function run(
     localDate: local.date,
     timezone: input.timezone,
   };
-  const basePrompt = input.kind === "text" ? buildUserPromptV1(ctx, input.text) : buildPhotoPromptV1(ctx);
+  const basePrompt =
+    input.kind === "text"
+      ? buildUserPromptV1(ctx, input.text)
+      : input.kind === "photo"
+        ? buildPhotoPromptV1(ctx)
+        : buildVoicePromptV1(ctx);
+  const media = input.kind === "photo" ? input.image : input.kind === "voice" ? input.audio : undefined;
+  const context =
+    input.kind === "text"
+      ? { text: input.text, localDate: local.date }
+      : input.kind === "photo"
+        ? { text: input.ocrHint, localDate: local.date, mediaKind: "photo" as const }
+        : { text: "", localDate: local.date, mediaKind: "voice" as const };
 
   let tokensIn = 0;
   let tokensOut = 0;
@@ -112,11 +148,8 @@ async function run(
         system: SYSTEM_PROMPT_V1,
         user,
         responseSchema: modelResponseJsonSchema,
-        media: input.kind === "photo" ? input.image : undefined,
-        context:
-          input.kind === "text"
-            ? { text: input.text, localDate: local.date }
-            : { text: input.ocrHint, localDate: local.date, isPhoto: true },
+        media,
+        context,
       },
       { timeoutMs: opts.timeoutMs ?? MODEL_TIMEOUT_MS },
     );
@@ -127,7 +160,10 @@ async function run(
     const parsed = parseModelJson(res.text);
     if (parsed.ok) {
       return {
-        sourceText: input.kind === "text" ? input.text : (parsed.data.ocrText ?? "").trim(),
+        sourceText:
+          input.kind === "text"
+            ? input.text
+            : ((input.kind === "photo" ? parsed.data.ocrText : parsed.data.transcript) ?? "").trim(),
         proposals: postprocess(parsed.data.tasks, {
           captureId: input.captureId,
           now,

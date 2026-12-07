@@ -1,7 +1,6 @@
 /**
  * Callable `extractTasks` — docs/07-api.md.
- * S4: teks. S6: foto (gambar di Storage → model multimodal, ADR-04).
- * Suara menyusul di S7.
+ * S4: teks. S6: foto. S7: suara. Media di Storage → model multimodal (ADR-04).
  */
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
@@ -14,7 +13,13 @@ import { DEFAULT_TIMEZONE, REGION } from "../common/config";
 import { hashUid } from "../common/log";
 import { type CaptureState, decideQuota, type Plan, PLAN_LIMITS, type UsageState } from "../quota/quota";
 import { isValidTimeZone, monthKey, startOfNextMonthUtc } from "./dates";
-import { AiBadOutputError, type ExtractResult, runPhotoExtraction, runTextExtraction } from "./pipeline";
+import {
+  AiBadOutputError,
+  type ExtractResult,
+  runPhotoExtraction,
+  runTextExtraction,
+  runVoiceExtraction,
+} from "./pipeline";
 import {
   type ExtractRequest,
   extractRequestSchema,
@@ -52,9 +57,10 @@ export const extractTasks = onCall(
 );
 
 /** Apa yang dikirim ke model untuk satu permintaan. */
+type MediaKind = "photo" | "voice";
 type Work =
   | { mode: "text"; text: string }
-  | { mode: "photo"; storagePath: string; image: { mimeType: string; base64: string }; ocrHint: string };
+  | { mode: "media"; kind: MediaKind; storagePath: string; media: { mimeType: string; base64: string }; hint: string };
 
 /** Inti handler — diekspor untuk test integrasi tanpa lapisan HTTP. */
 export async function handleExtract(
@@ -110,7 +116,7 @@ export async function handleExtract(
       { merge: true },
     );
     const media =
-      work.mode === "photo"
+      work.mode === "media"
         ? {
             storagePath: work.storagePath,
             mediaExpiresAt: Timestamp.fromMillis(nowMs + MEDIA_RETENTION_DAYS * 86_400_000),
@@ -164,7 +170,9 @@ export async function handleExtract(
     const result: ExtractResult =
       work.mode === "text"
         ? await runTextExtraction(deps.provider, { ...base, text: work.text })
-        : await runPhotoExtraction(deps.provider, { ...base, image: work.image, ocrHint: work.ocrHint });
+        : work.kind === "photo"
+          ? await runPhotoExtraction(deps.provider, { ...base, image: work.media, ocrHint: work.hint })
+          : await runVoiceExtraction(deps.provider, { ...base, audio: work.media });
     await captureRef.update({
       status: "done",
       sourceText: result.sourceText,
@@ -175,7 +183,7 @@ export async function handleExtract(
       latencyMs: result.latencyMs,
       updatedAt: FieldValue.serverTimestamp(),
     });
-    // NFR-24: log metrik saja, tanpa isi pesan/gambar.
+    // NFR-24: log metrik saja, tanpa isi pesan/gambar/suara.
     logger.info("extract_done", {
       uid: hashUid(uid),
       type: req.type,
@@ -214,13 +222,10 @@ function validate(data: unknown): ExtractRequest {
   const parsed = extractRequestSchema.safeParse(data);
   if (!parsed.success) fail("invalid-argument", "BAD_REQUEST", "Permintaan tidak valid.");
   const req = parsed.data;
-  if (req.type === "voice") {
-    fail("invalid-argument", "BAD_MEDIA", "Suara belum didukung di versi ini.");
-  }
-  // Foto tanpa teks = ekstraksi dari gambar; dengan teks = ekstrak ulang dari
-  // hasil OCR yang sudah diedit pengguna (FR-16).
-  if (req.type === "photo" && !req.text?.trim()) {
-    if (!req.storagePath) fail("invalid-argument", "BAD_MEDIA", "Foto belum terunggah.");
+  // Foto/suara tanpa teks = ekstraksi dari media; dengan teks = ekstrak ulang
+  // dari OCR/transkrip yang sudah diedit pengguna (FR-16).
+  if (req.type !== "text" && !req.text?.trim()) {
+    if (!req.storagePath) fail("invalid-argument", "BAD_MEDIA", `${MEDIA[req.type].label} belum terunggah.`);
     return req;
   }
   const text = req.text?.trim() ?? "";
@@ -229,35 +234,42 @@ function validate(data: unknown): ExtractRequest {
   return req;
 }
 
-const MEDIA_PATH = /^captures\/([^/]+)\/([^/]+)\.(jpg|jpeg|png|webp)$/;
+const MEDIA: Record<MediaKind, { path: RegExp; mime: string; label: string }> = {
+  photo: { path: /^captures\/([^/]+)\/([^/]+)\.(jpg|jpeg|png|webp)$/, mime: "image/", label: "Foto" },
+  // App merekam AAC-LC dalam .m4a (audio/mp4); format lain untuk klien mendatang.
+  voice: { path: /^captures\/([^/]+)\/([^/]+)\.(aac|m4a|mp3|ogg|wav)$/, mime: "audio/", label: "Rekaman" },
+};
 
 async function prepareWork(uid: string, req: ExtractRequest): Promise<Work> {
   if (req.type === "text" || req.text?.trim()) return { mode: "text", text: req.text!.trim() };
 
+  const kind = req.type;
+  const spec = MEDIA[kind];
   // Path harus milik pengguna & capture ini — cegah membaca file orang lain.
   const path = req.storagePath!;
-  const m = MEDIA_PATH.exec(path);
+  const m = spec.path.exec(path);
   if (!m || m[1] !== uid || m[2] !== req.captureId) {
-    fail("invalid-argument", "BAD_MEDIA", "Lokasi foto tidak valid.");
+    fail("invalid-argument", "BAD_MEDIA", `Lokasi ${spec.label.toLowerCase()} tidak valid.`);
   }
   const file = getStorage().bucket().file(path);
   let meta: { size?: string | number; contentType?: string };
   try {
     [meta] = await file.getMetadata();
   } catch {
-    fail("invalid-argument", "BAD_MEDIA", "Foto tidak ditemukan. Coba unggah ulang.");
+    fail("invalid-argument", "BAD_MEDIA", `${spec.label} tidak ditemukan. Coba unggah ulang.`);
   }
   const size = Number(meta.size ?? 0);
   const mimeType = meta.contentType ?? "";
-  if (!mimeType.startsWith("image/") || size <= 0 || size > MAX_MEDIA_BYTES) {
-    fail("invalid-argument", "BAD_MEDIA", "Foto tidak didukung atau terlalu besar.");
+  if (!mimeType.startsWith(spec.mime) || size <= 0 || size > MAX_MEDIA_BYTES) {
+    fail("invalid-argument", "BAD_MEDIA", `${spec.label} tidak didukung atau terlalu besar.`);
   }
   const [bytes] = await file.download();
   return {
-    mode: "photo",
+    mode: "media",
+    kind,
     storagePath: path,
-    image: { mimeType, base64: bytes.toString("base64") },
-    ocrHint: (req.ocrHint ?? "").slice(0, TEXT_MAX),
+    media: { mimeType, base64: bytes.toString("base64") },
+    hint: kind === "photo" ? (req.ocrHint ?? "").slice(0, TEXT_MAX) : "",
   };
 }
 

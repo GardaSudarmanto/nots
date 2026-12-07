@@ -92,10 +92,8 @@ void main() {
       await pumpSignedIn(t);
       await t.tap(find.text('Buat'));
       await t.pumpAndSettle();
-      expect(
-        find.textContaining('segera hadir'),
-        findsOneWidget,
-      ); // Teks (S5) & Foto (S6) aktif; Suara menyusul
+      // Semua jalur tangkap aktif sejak S7.
+      expect(find.textContaining('segera hadir'), findsNothing);
 
       await t.tap(find.byKey(CreateScreen.manualKey));
       await t.pumpAndSettle();

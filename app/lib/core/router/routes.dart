@@ -14,6 +14,8 @@ abstract final class Routes {
   static const captureText = '/capture/text';
   static const captureReview = '/capture/review';
   static const capturePhoto = '/capture/photo';
+  static const captureVoice = '/capture/voice';
+  static const search = '/search';
   static const share = '/share';
   static String taskDetail(String id) => '/tasks/$id';
   static String editTask(String id) => '/tasks/$id/edit';

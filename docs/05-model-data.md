@@ -44,7 +44,8 @@ erDiagram
 | `captureId` | string? | relasi ke capture |
 | `aiAssisted` | bool | |
 | `aiEdited` | map? | field mana yang diubah pengguna dari usulan AI (untuk ukur akurasi) — `{title: bool, course: bool, date: bool, time: bool}` |
-| `searchText` | string | lowercase, tanpa aksen: title + course + snippet sumber |
+| `sourceSnippet` | string? (≤ 500) | potongan teks asal usulan AI (`sourceSpan`); tampil di detail "Dari pesan/foto/rekaman" & ikut dicari *(S7)* |
+| `searchText` | string | lowercase, tanpa aksen: title + course + notes + sourceSnippet |
 | `completedAt` | timestamp? | |
 | `createdAt` / `updatedAt` | timestamp | |
 

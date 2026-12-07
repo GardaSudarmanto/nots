@@ -8,12 +8,14 @@ import '../../data/auth/auth_providers.dart';
 import '../../domain/app_user.dart';
 import '../../features/capture/capture_photo_screen.dart';
 import '../../features/capture/capture_text_screen.dart';
+import '../../features/capture/capture_voice_screen.dart';
 import '../../features/capture/review_screen.dart';
 import '../../features/capture/share_screen.dart';
 import '../../features/create/create_screen.dart';
 import '../../features/onboarding/splash_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../features/reminders/reminders_screen.dart';
+import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/shell/home_shell.dart';
 import '../../features/tasks/task_detail_screen.dart';
@@ -57,6 +59,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: Routes.share, builder: (_, _) => const ShareScreen()),
+      GoRoute(
+        path: Routes.captureVoice,
+        builder: (_, _) => const CaptureVoiceScreen(),
+      ),
+      GoRoute(path: Routes.search, builder: (_, _) => const SearchScreen()),
       GoRoute(
         path: Routes.captureReview,
         builder: (_, _) => const ReviewScreen(),

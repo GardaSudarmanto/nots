@@ -130,6 +130,7 @@ class ProposalDraft {
       source: source,
       captureId: captureId,
       aiAssisted: true,
+      sourceSnippet: sourceSpan,
     );
   }
 }

@@ -17,6 +17,7 @@ import 'data/auth/auth_providers.dart';
 import 'data/auth/firebase_auth_repository.dart';
 import 'data/extraction/extraction_repository.dart';
 import 'data/media/media.dart';
+import 'data/media/voice.dart';
 import 'data/notifications/background_handler.dart';
 import 'data/notifications/local_notification_gateway.dart';
 import 'data/notifications/notification_gateway.dart';
@@ -124,6 +125,7 @@ Future<void> bootstrap(Flavor flavor) async {
         photoPickerProvider.overrideWithValue(ImagePickerPhotoPicker()),
         ocrServiceProvider.overrideWithValue(MlKitOcrService()),
         mediaUploaderProvider.overrideWithValue(FirebaseMediaUploader(storage)),
+        voiceRecorderProvider.overrideWithValue(RecordVoiceRecorder()),
         shareSourceProvider.overrideWithValue(SharingIntentShareSource()),
       ],
       child: const NotsApp(),

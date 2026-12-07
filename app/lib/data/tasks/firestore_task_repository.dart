@@ -124,6 +124,7 @@ Map<String, Object?> _draftFields(TaskDraft d) {
   final title = d.title.trim();
   final course = cleanOptional(d.course);
   final notes = cleanOptional(d.notes);
+  final snippet = clipSnippet(d.sourceSnippet);
   return {
     'title': title,
     'course': course,
@@ -133,7 +134,13 @@ Map<String, Object?> _draftFields(TaskDraft d) {
     'reminders': remindersToFirestore(
       computeReminders(d.dueAt, d.reminderOffsetsMin),
     ),
-    'searchText': buildSearchText(title: title, course: course, notes: notes),
+    'sourceSnippet': snippet,
+    'searchText': buildSearchText(
+      title: title,
+      course: course,
+      notes: notes,
+      snippet: snippet,
+    ),
   };
 }
 
@@ -202,6 +209,7 @@ Task taskFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     source: TaskSourceWire.parse(d['source'] as String?),
     captureId: d['captureId'] as String?,
     aiAssisted: d['aiAssisted'] as bool? ?? false,
+    sourceSnippet: d['sourceSnippet'] as String?,
     completedAt: d['completedAt'] is Timestamp
         ? (d['completedAt'] as Timestamp).toDate()
         : null,

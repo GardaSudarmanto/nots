@@ -114,6 +114,7 @@ class _TaskFormState extends ConsumerState<_TaskForm> {
           if (isOffsetAvailable(_dueAt, o, now)) o,
       ],
       source: widget.initial?.source ?? TaskSource.manual,
+      sourceSnippet: widget.initial?.sourceSnippet,
     );
   }
 

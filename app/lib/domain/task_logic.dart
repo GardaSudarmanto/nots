@@ -50,8 +50,13 @@ DateTime combineDue(DateTime date, {int? hour, int? minute}) => DateTime(
 );
 
 /// Teks pencarian: huruf kecil, tanpa aksen, spasi dirapikan (FR-31).
-String buildSearchText({required String title, String? course, String? notes}) {
-  final raw = [title, course, notes].whereType<String>().join(' ');
+String buildSearchText({
+  required String title,
+  String? course,
+  String? notes,
+  String? snippet,
+}) {
+  final raw = [title, course, notes, snippet].whereType<String>().join(' ');
   final normalized = normalizeForSearch(raw);
   return normalized.length > 4000 ? normalized.substring(0, 4000) : normalized;
 }
@@ -186,4 +191,39 @@ ReminderFilter filterShowing(DateTime dueAt, DateTime now) {
     return ReminderFilter.week;
   }
   return ReminderFilter.all;
+}
+
+/// Potongan teks asal yang disimpan di tugas, dipangkas ke batas rules.
+String? clipSnippet(String? s) {
+  final c = cleanOptional(s);
+  if (c == null) return null;
+  return c.length > kMaxSourceSnippet ? c.substring(0, kMaxSourceSnippet) : c;
+}
+
+/// Pencarian klien (US-4.2): semua kata kueri harus muncul di judul, matkul,
+/// catatan, atau teks sumber. Tanpa aksen & tidak peka huruf besar.
+bool matchesSearch(Task task, String query) {
+  final words = normalizeForSearch(query).split(' ').where((w) => w.isNotEmpty);
+  if (words.isEmpty) return false;
+  final haystack = buildSearchText(
+    title: task.title,
+    course: task.course,
+    notes: task.notes,
+    snippet: task.sourceSnippet,
+  );
+  return words.every(haystack.contains);
+}
+
+/// Hasil pencarian: aktif dulu (tenggat terdekat), lalu yang selesai.
+List<Task> searchTasks(Iterable<Task> tasks, String query) {
+  final hits = tasks
+      .where((t) => t.status != TaskStatus.deleted && matchesSearch(t, query))
+      .toList();
+  hits.sort((a, b) {
+    if (a.isDone != b.isDone) return a.isDone ? 1 : -1;
+    return a.isDone
+        ? (b.completedAt ?? b.updatedAt).compareTo(a.completedAt ?? a.updatedAt)
+        : a.dueAt.compareTo(b.dueAt);
+  });
+  return hits;
 }

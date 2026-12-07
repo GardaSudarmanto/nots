@@ -60,7 +60,7 @@ Ekstraksi usulan tugas dari teks, suara, atau foto.
 - `QUOTA_EXCEEDED` membawa `details.quota` agar UI bisa menampilkan sisa & tanggal reset.
 - **Foto (S6):** `storagePath` harus `captures/{uid}/{captureId}.(jpg|jpeg|png|webp)` milik pemanggil. Gambar diunduh & divalidasi (image/*, ≤ 3 MB) **sebelum** kuota dipotong; pelanggaran → `BAD_MEDIA`. Gambar dikirim ke model (multimodal) yang mengembalikan `ocrText` → `sourceText`. Opsional `ocrHint` (OCR perangkat, maks 10.000 karakter) hanya dipakai penyedia heuristik di emulator. Capture menyimpan `storagePath` + `mediaExpiresAt` (+30 hari, dihapus `purgeExpiredMedia` di S7).
 - Re-extract foto = `type: "photo"` + `text` (teks OCR yang diedit) dengan `captureId` sama, tanpa unggah ulang.
-- `voice` → `BAD_MEDIA` sampai S7.
+- **Suara (S7):** `storagePath` harus `captures/{uid}/{captureId}.(aac|m4a|mp3|ogg|wav)`, isi `audio/*` ≤ 3 MB (app merekam AAC-LC .m4a, `audio/mp4`, 16 kHz mono 32 kbps → 2 menit ≈ 0,5 MB). Model mentranskrip sekaligus mengekstrak (ADR-04); `transcript` → `sourceText`. Re-extract = `type: "voice"` + `text` (transkrip yang diedit), `captureId` sama.
 - Timeout fungsi 60 dtk; timeout panggilan model 20 dtk.
 - Menulis `users/{uid}/captures/{captureId}`.
 
@@ -86,7 +86,7 @@ Menghapus Firestore `users/{uid}` (rekursif), Storage `captures/{uid}/`, lalu ak
 | Nama | Pemicu | Fungsi |
 |------|--------|--------|
 | `onUserCreate` | Auth user created | buat `users/{uid}` default, `plan=free` |
-| `purgeExpiredMedia` | Scheduler harian 03.00 WIB | hapus file Storage dengan `mediaExpiresAt < now` |
+| `purgeExpiredMedia` | Scheduler harian 03.00 WIB | hapus file di `captures/` yang dibuat > 30 hari lalu (termasuk unggahan yatim tanpa capture); capture terkait diberi `storagePath: null` + `mediaDeletedAt`. Teks OCR/transkrip tetap. *(S7: disapu berdasarkan umur file, bukan query `mediaExpiresAt`, agar unggahan yatim ikut terhapus.)* |
 | `purgeDeletedTasks` | Scheduler harian | hapus permanen tugas `status=deleted` > 30 hari |
 | `notifyDevicesOnTaskChange` *(Should)* | Firestore write `tasks/*` | silent FCM ke perangkat lain milik pengguna → rekonsiliasi |
 | `costDailyReport` | Scheduler harian | agregasi token & biaya → log metrik / Slack/Email tim |

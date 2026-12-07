@@ -158,6 +158,52 @@ describe("extractTasks (emulator)", () => {
     expect(await reasonOf(call({}))).toBe("BAD_MEDIA");
   });
 
+  it("suara (S7): audio di Storage → transkrip; edit transkrip → ekstrak ulang gratis", async () => {
+    const captureId = randomUUID();
+    const path = `captures/${uid}/${captureId}.aac`;
+    const bucket = getStorage(admin).bucket();
+    await bucket.file(path).save(Buffer.from([0xff, 0xf1, 0x50, 0x80]), { contentType: "audio/aac" });
+
+    const call = (data: Record<string, unknown>) =>
+      httpsCallable<unknown, Resp & { sourceText: string }>(functions, "extractTasks")({
+        captureId,
+        type: "voice",
+        origin: "in_app",
+        clientNow: NOW,
+        timezone: "Asia/Jakarta",
+        ...data,
+      });
+
+    // Heuristik tidak bisa mendengar → transkrip kosong, tanpa usulan.
+    const res = await call({ storagePath: path });
+    expect(res.data.sourceText).toBe("");
+    expect(res.data.proposals).toEqual([]);
+    const capture = await getFirestore(admin).doc(`users/${uid}/captures/${captureId}`).get();
+    expect(capture.get("type")).toBe("voice");
+    expect(capture.get("storagePath")).toBe(path);
+
+    const again = await call({ text: "eh jangan lupa asistensi PKM kamis jam dua siang" });
+    expect(again.data.proposals[0]!.dueAt).toBe("2026-12-10T07:00:00.000Z");
+    expect(again.data.quota.used).toBe(res.data.quota.used);
+
+    // Isi bukan audio, atau ekstensi gambar untuk suara → ditolak.
+    const other = randomUUID();
+    await bucket.file(`captures/${uid}/${other}.aac`).save(Buffer.from([1, 2]), { contentType: "image/jpeg" });
+    const bad = (storagePath: string) =>
+      reasonOf(
+        httpsCallable(functions, "extractTasks")({
+          captureId: other,
+          type: "voice",
+          origin: "in_app",
+          storagePath,
+          clientNow: NOW,
+          timezone: "Asia/Jakarta",
+        }),
+      );
+    expect(await bad(`captures/${uid}/${other}.aac`)).toBe("BAD_MEDIA");
+    expect(await bad(`captures/${uid}/${other}.jpg`)).toBe("BAD_MEDIA");
+  });
+
   it("kuota habis → QUOTA_EXCEEDED, tidak memanggil AI", async () => {
     const month = monthKey(new Date(), "Asia/Jakarta");
     const usageRef = getFirestore(admin).doc(`users/${uid}/usage/${month}`);

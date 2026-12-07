@@ -9,6 +9,7 @@ import '../../data/extraction/extraction_repository.dart';
 import '../../data/media/media.dart';
 import '../../domain/date_mentions.dart';
 import 'capture_controller.dart';
+import 'capture_mode.dart';
 import 'capture_text_screen.dart';
 import 'share_screen.dart';
 
@@ -113,11 +114,6 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
     _text.text = ref.read(captureProvider).text;
   }
 
-  void _switchToText() {
-    ref.read(captureProvider.notifier).reset();
-    context.pushReplacement(Routes.captureText);
-  }
-
   void _cancelImport() {
     ref.read(captureProvider.notifier).reset();
     context.go(Routes.reminders);
@@ -129,7 +125,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
     final theme = Theme.of(context);
     final analyzing = state.phase == CapturePhase.analyzing;
     final busy = analyzing || _reading;
-    final photo = state.photo;
+    final photo = state.media;
     final fromShare = state.origin == CaptureOrigin.share;
     final quota = state.lastQuota ?? ref.watch(quotaProvider).value;
     final dates = countDateMentions(state.text);
@@ -147,33 +143,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
               if (fromShare)
                 const ShareNotice()
               else
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(
-                      value: 0,
-                      icon: Icon(Icons.content_paste_rounded),
-                      label: Text('Teks'),
-                    ),
-                    ButtonSegment(
-                      value: 1,
-                      icon: Icon(Icons.mic_none_rounded),
-                      label: Text('Suara'),
-                      enabled: false,
-                    ),
-                    ButtonSegment(
-                      value: 2,
-                      icon: Icon(Icons.photo_camera_outlined),
-                      label: Text('Foto'),
-                    ),
-                  ],
-                  selected: const {2},
-                  showSelectedIcon: false,
-                  onSelectionChanged: busy
-                      ? null
-                      : (s) {
-                          if (s.first == 0) _switchToText();
-                        },
-                ),
+                CaptureModeSegments(current: CaptureKind.photo, enabled: !busy),
               const SizedBox(height: AppSpacing.lg),
               if (_reading)
                 const _ReadingPhoto()
@@ -185,7 +155,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 280),
                     child: Image.memory(
-                      photo.jpeg,
+                      photo.bytes,
                       key: CapturePhotoScreen.previewKey,
                       fit: BoxFit.contain,
                       gaplessPlayback: true,

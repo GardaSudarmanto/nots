@@ -7,6 +7,7 @@ import 'package:nots/data/auth/auth_providers.dart';
 import 'package:nots/core/utils/clock.dart';
 import 'package:nots/data/extraction/extraction_repository.dart';
 import 'package:nots/data/media/media.dart';
+import 'package:nots/data/media/voice.dart';
 import 'package:nots/data/notifications/notification_gateway.dart';
 import 'package:nots/data/notifications/notification_providers.dart';
 import 'package:nots/data/prefs/app_prefs.dart';
@@ -34,6 +35,7 @@ Future<void> pumpNotsApp(
   FakeOcrService? ocr,
   FakeMediaUploader? uploader,
   FakeShareSource? shareSource,
+  FakeVoiceRecorder? voiceRecorder,
 }) async {
   await tester.runAsync(() => initializeDateFormatting('id_ID'));
   await tester.pumpWidget(
@@ -62,6 +64,9 @@ Future<void> pumpNotsApp(
         // Isolate `compute` tidak jalan di fake async → kompresor identitas.
         imageCompressorProvider.overrideWithValue((b) async => b),
         shareSourceProvider.overrideWithValue(shareSource),
+        voiceRecorderProvider.overrideWithValue(
+          voiceRecorder ?? FakeVoiceRecorder(),
+        ),
       ],
       child: const NotsApp(),
     ),

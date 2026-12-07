@@ -131,3 +131,27 @@ Belum / risiko:
 - **Belum diuji di HP nyata:** kamera, ML Kit, share dari WhatsApp (cold start & saat app terbuka), emulator Storage dari HP.
 - **Akurasi baca foto model sungguhan belum diukur** — dataset eval belum punya sampel foto; masih menunggu kredensial Gemini (lihat S4).
 - Unggahan yang batal di tengah (pengguna keluar layar setelah unggah) meninggalkan file di Storage sampai `purgeExpiredMedia` (S7) — fungsi itu perlu juga membersihkan file tanpa capture.
+
+## Sprint 7 — Suara + kuota UI ✅ (kode) · ⏳ (uji perangkat)
+
+Selesai: US-2.2 (Tangkap suara), US-6.1 (kuota terlihat & kuota habis), US-4.2 (Cari), `purgeExpiredMedia`.
+
+Alur suara: tab Buat → **Suara** (atau segmen Suara) → tombol mikrofon → gelombang suara + "0:42 / 2:00" → **Berhenti** (otomatis di 2:00) → "Mentranskrip…" (unggah + AI) → **Transkrip** bisa diedit → **Tinjau hasil ekstraksi** → Tinjau Hasil → Setujui.
+
+Keputusan implementasi:
+- **Transkripsi di server, satu panggilan dengan ekstraksi** (ADR-04), bukan STT di perangkat: merekam dan STT perangkat bersamaan berebut mikrofon di Android, dan STT bawaan butuh Google app/online juga. Konsekuensinya **transkrip baru muncul setelah rekaman diproses, dan 1 kuota terpotong saat itu** (bukan saat "Tinjau hasil"). Tinjau tanpa mengubah transkrip tidak memanggil AI lagi; transkrip yang diedit → ekstrak ulang dari teks (gratis ≤ 10 menit, tanpa unggah ulang).
+- Format rekaman AAC-LC `.m4a` (`audio/mp4`), 16 kHz mono 32 kbps (≈ 0,5 MB per 2 menit). `record` v7 tidak punya AAC-ADTS; Vertex/Gemini menerima `audio/mp4` — **perlu dicek di model sungguhan** (bila ditolak, ganti ke `audio/aac` via konversi atau `wav` 16 kHz ≈ 3,8 MB/2 mnt, yang melebihi batas 3 MB).
+- Izin mikrofon: ditolak → pesan + "Izinkan mikrofon"; ditolak permanen → "Buka pengaturan" (`permission_handler`); "Pakai Teks" selalu ada. Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription` (iOS juga butuh makro `PERMISSION_MICROPHONE=1` di Podfile saat target iOS disiapkan).
+- Suara tanpa ucapan jelas → "Suara tidak terdengar jelas. Rekam ulang atau ketik manual di sini." — kolom transkrip tetap bisa diisi lalu diekstrak.
+- **Kuota (US-6.1):** tab Buat menampilkan "Sisa N dari 30 bulan ini" (dari ekstraksi terakhir atau `getQuota`, tarik untuk menyegarkan). Habis → kartu "Kuota AI bulan ini (30x) sudah terpakai semua. Kembali penuh 1 Januari…", opsi Teks/Suara/Foto nonaktif ("kuota habis"), **Tulis manual** tetap aktif. Share saat kuota habis → pesan kuota habis di layar share (tanpa Coba lagi). Ekstraksi ke-31 ditolak server (`QUOTA_EXCEEDED`, test integrasi). Tawaran Pro menyusul S12.
+- **Cari (US-4.2):** kolom cari di Daftar membuka layar Cari. Pencarian di perangkat atas tugas yang sudah termuat (jalan offline): semua kata harus cocok di judul, matkul, catatan, atau **teks sumber**; tanpa beda huruf besar/aksen. Hasil aktif (tenggat terdekat) lalu selesai.
+- Field baru tugas **`sourceSnippet`** (≤ 500, `sourceSpan` usulan AI) — penyimpangan kecil dari dok 05 yang hanya menyebut `searchText`: `searchText` saja tidak cukup karena dihitung ulang saat tugas diedit sehingga potongan sumber akan hilang. Rules + test kontrak diperbarui. Detail tugas menampilkan "Dari pesan / Dari foto / Dari rekaman".
+- **`purgeExpiredMedia`** (harian 03.00 WIB): sapu `captures/` berdasarkan umur file (> 30 hari), termasuk unggahan yatim dari S6; dokumen capture diberi `storagePath: null` + `mediaDeletedAt`, teks OCR/transkrip tetap (D-07 opsi a). Deploy butuh Cloud Scheduler API aktif.
+
+Ditemukan lewat test: menunggu `cancel()` stream level mikrofon bisa menahan proses berhenti merekam — sekarang tidak ditunggu.
+
+Belum / risiko:
+- **Belum diuji di HP nyata:** perekaman, izin mikrofon (termasuk "jangan tanya lagi"), kualitas transkrip bahasa Indonesia informal/campur bahasa daerah.
+- **Akurasi transkrip & ekstraksi suara belum diukur** — dataset eval belum punya sampel suara (target 40, dok 06); masih menunggu kredensial Gemini.
+- Emulator: penyedia heuristik tidak bisa mendengar → transkrip kosong; ketik transkrip untuk mencoba sisa alur.
+- Pencarian lintas teks lengkap capture (bukan hanya potongan) = fitur Pro, belum.

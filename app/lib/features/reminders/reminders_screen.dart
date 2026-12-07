@@ -19,6 +19,7 @@ class RemindersScreen extends ConsumerWidget {
   const RemindersScreen({super.key});
 
   static const newTaskButtonKey = Key('reminders.newTask');
+  static const searchKey = Key('reminders.search');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -65,9 +66,13 @@ class RemindersScreen extends ConsumerWidget {
                     const NotificationStatusBanner(),
                   ],
                   const SizedBox(height: AppSpacing.lg),
-                  const TextField(
-                    enabled: false, // aktif di Sprint 7 (US-4.2)
-                    decoration: InputDecoration(
+                  // Membuka layar Cari (US-4.2) dengan keyboard siap.
+                  TextField(
+                    key: searchKey,
+                    readOnly: true,
+                    enabled: hasAnyTask,
+                    onTap: () => context.push(Routes.search),
+                    decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search_rounded),
                       hintText: 'Cari tugas atau mata kuliah',
                     ),

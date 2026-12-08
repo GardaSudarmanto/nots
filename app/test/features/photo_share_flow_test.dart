@@ -213,6 +213,9 @@ void main() {
       expect(find.byType(WelcomeScreen), findsOneWidget);
       expect(find.byType(ShareScreen), findsNothing);
 
+      await t.tap(find.byKey(WelcomeScreen.consentKey));
+
+      await t.pump();
       await t.tap(find.byKey(WelcomeScreen.googleButtonKey));
       await t.pumpAndSettle();
 

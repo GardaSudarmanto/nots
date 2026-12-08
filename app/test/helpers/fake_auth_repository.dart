@@ -33,16 +33,23 @@ class FakeAuthRepository implements AuthRepository {
     yield* _controller.stream;
   }
 
+  /// Nilai kembalian sign-in berikutnya (akun baru?).
+  bool nextIsNewUser = false;
+
   @override
-  Future<void> signInWithGoogle() async {
+  Future<bool> signInWithGoogle() async {
     signInCalls++;
     final failure = nextFailure;
     if (failure != null) throw failure;
     _emit(testUser);
+    return nextIsNewUser;
   }
 
   @override
-  Future<void> signInWithEmulatorTestUser() async => _emit(testUser);
+  Future<bool> signInWithEmulatorTestUser() async {
+    _emit(testUser);
+    return nextIsNewUser;
+  }
 
   @override
   Future<void> signOut() async {

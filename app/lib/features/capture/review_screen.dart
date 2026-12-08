@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -7,9 +9,13 @@ import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/clock.dart';
 import '../../data/tasks/task_providers.dart';
+import '../../data/telemetry/telemetry.dart';
+import '../../domain/extraction.dart';
 import '../../domain/review_logic.dart';
+import '../../domain/task.dart';
 import '../../domain/task_logic.dart';
 import '../notifications/notification_permission.dart';
+import '../tasks/task_analytics.dart';
 import 'capture_controller.dart';
 
 /// Layar 7 — Tinjau Hasil (US-3.1–3.4).
@@ -144,6 +150,7 @@ class ReviewScreen extends ConsumerWidget {
     for (final t in tasks) {
       actions.create(t);
     }
+    _logApproval(ref, state, tasks);
     final earliest = tasks
         .map((t) => t.dueAt)
         .reduce((a, b) => a.isBefore(b) ? a : b);
@@ -163,6 +170,29 @@ class ReviewScreen extends ConsumerWidget {
     ref.read(captureProvider.notifier).reset();
     context.go(Routes.reminders);
   }
+}
+
+/// review_field_edited (proxy akurasi AI) + reminder_scheduled (docs/11).
+void _logApproval(WidgetRef ref, CaptureState state, List<TaskDraft> tasks) {
+  final analytics = ref.read(analyticsProvider);
+  final proposals = {
+    for (final p in state.result?.proposals ?? const <ExtractionProposal>[])
+      p.id: p,
+  };
+  for (final d in state.drafts) {
+    final p = proposals[d.id];
+    if (!d.selected || p == null) continue;
+    for (final field in editedFields(p, d)) {
+      unawaited(analytics.reviewFieldEdited(field));
+    }
+  }
+  logRemindersScheduled(
+    ref,
+    tasks,
+    secondsSinceCaptureStart: ref
+        .read(captureProvider.notifier)
+        .secondsSinceStart(),
+  );
 }
 
 class _AiDisclaimer extends StatelessWidget {

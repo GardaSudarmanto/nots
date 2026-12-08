@@ -163,3 +163,16 @@ bool offsetUsable(int offsetMin, List<ProposalDraft> drafts, DateTime now) =>
           d.dueAt != null &&
           isOffsetAvailable(d.dueAt!, offsetMin, now),
     );
+
+/// Field usulan AI yang diubah pengguna sebelum disetujui — untuk metrik
+/// "tingkat edit tanggal/jam" (docs/11, proxy akurasi AI). Nilai:
+/// `title`, `course`, `date`, `time`.
+Set<String> editedFields(ExtractionProposal p, ProposalDraft d) {
+  final original = ProposalDraft.fromProposal(p);
+  return {
+    if (d.title.trim() != original.title.trim()) 'title',
+    if (d.course.trim() != original.course.trim()) 'course',
+    if (d.date != original.date) 'date',
+    if (d.hour != original.hour || d.minute != original.minute) 'time',
+  };
+}

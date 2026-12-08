@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../data/notifications/notification_providers.dart';
 import '../../data/prefs/app_prefs.dart';
+import '../../data/telemetry/telemetry.dart';
 
 /// US-1.2: sebelum dialog izin sistem, jelaskan dulu kenapa NOTS butuh
 /// notifikasi. Hanya sekali; setelahnya pengguna memakai banner/Pengaturan.
@@ -27,6 +30,9 @@ Future<bool> ensureNotificationPermission(
   if (allow != true) return false;
 
   final granted = await gateway.requestPermission();
+  unawaited(
+    ref.read(analyticsProvider).notifPermissionResult(granted: granted),
+  );
   ref.invalidate(notificationStatusProvider);
   return granted;
 }

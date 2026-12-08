@@ -11,4 +11,4 @@ export const DEFAULT_REMINDER_OFFSETS_MIN = [1440, 180] as const;
 export const FREE_MONTHLY_EXTRACTIONS = 30;
 
 /** Versi kebijakan privasi yang berlaku; naikkan saat teks berubah. */
-export const PRIVACY_POLICY_VERSION = "2027-01-draft";
+export const PRIVACY_POLICY_VERSION = "2026-12";

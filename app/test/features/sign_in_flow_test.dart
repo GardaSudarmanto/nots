@@ -30,6 +30,9 @@ void main() {
       final auth = FakeAuthRepository();
       await pumpNotsApp(t, auth: auth, now: DateTime(2026, 12, 7, 8));
 
+      await t.tap(find.byKey(WelcomeScreen.consentKey));
+
+      await t.pump();
       await t.tap(find.byKey(WelcomeScreen.googleButtonKey));
       await t.pumpAndSettle();
 
@@ -50,6 +53,9 @@ void main() {
         ..nextFailure = const AuthFailure(AuthFailureCode.cancelled);
       await pumpNotsApp(t, auth: auth);
 
+      await t.tap(find.byKey(WelcomeScreen.consentKey));
+
+      await t.pump();
       await t.tap(find.byKey(WelcomeScreen.googleButtonKey));
       await t.pumpAndSettle();
 
@@ -63,6 +69,9 @@ void main() {
       ..nextFailure = const AuthFailure(AuthFailureCode.network);
     await pumpNotsApp(t, auth: auth);
 
+    await t.tap(find.byKey(WelcomeScreen.consentKey));
+
+    await t.pump();
     await t.tap(find.byKey(WelcomeScreen.googleButtonKey));
     await t.pumpAndSettle();
 
@@ -104,6 +113,9 @@ void main() {
     final auth = FakeAuthRepository(supportsEmulatorSignIn: true);
     await pumpNotsApp(t, auth: auth);
 
+    await t.tap(find.byKey(WelcomeScreen.consentKey));
+
+    await t.pump();
     await t.tap(find.byKey(WelcomeScreen.emulatorButtonKey));
     await t.pumpAndSettle();
 

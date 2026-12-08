@@ -258,6 +258,8 @@ void main() {
     await t.pumpAndSettle();
     expect(gateway.showTestCalls, 1);
 
+    await t.ensureVisible(find.byKey(SettingsScreen.testLaterKey));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(SettingsScreen.testLaterKey));
     await t.pumpAndSettle();
     expect(gateway.scheduleTestCalls, [const Duration(minutes: 2)]);

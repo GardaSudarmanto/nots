@@ -8,7 +8,13 @@ import 'flavor.dart';
 /// Inisialisasi Firebase — dipakai isolate utama (bootstrap) dan isolate
 /// latar belakang (aksi notifikasi). Aman dipanggil lebih dari sekali dalam
 /// satu proses: SDK native bersifat singleton.
-Future<FirebaseFirestore> initFirebase(AppConfig config) async {
+///
+/// [clearCache]: kosongkan cache offline Firestore sebelum dipakai (setelah
+/// hapus akun, US-1.4) — hanya bisa sebelum instance mulai dipakai.
+Future<FirebaseFirestore> initFirebase(
+  AppConfig config, {
+  bool clearCache = false,
+}) async {
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(options: firebaseOptionsFor(config));
   }
@@ -30,6 +36,14 @@ Future<FirebaseFirestore> initFirebase(AppConfig config) async {
     );
   } on Object {
     // Settings tidak bisa diubah setelah instance dipakai.
+  }
+  if (clearCache) {
+    try {
+      await firestore.clearPersistence();
+    } on Object {
+      // Instance sudah dipakai — dicoba lagi pada pembukaan berikutnya.
+      return firestore;
+    }
   }
   return firestore;
 }

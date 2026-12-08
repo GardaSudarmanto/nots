@@ -1,6 +1,7 @@
 import 'package:nots/data/notifications/notification_gateway.dart';
 import 'package:nots/data/prefs/app_prefs.dart';
 import 'package:nots/domain/reminder_plan.dart';
+import 'package:nots/domain/consent.dart';
 
 /// Gateway notifikasi di memori: menyimpan jadwal & mencatat panggilan.
 class FakeNotificationGateway implements NotificationGateway {
@@ -98,7 +99,12 @@ class FakeNotificationGateway implements NotificationGateway {
 }
 
 class FakeAppPrefs implements AppPrefs {
-  FakeAppPrefs({this.notificationPrePromptShown = false});
+  FakeAppPrefs({
+    this.notificationPrePromptShown = false,
+    this.acceptedPrivacyVersion = kPrivacyVersion,
+    this.telemetryEnabled = true,
+    this.firstReminderLogged = false,
+  });
 
   @override
   bool notificationPrePromptShown;
@@ -106,4 +112,31 @@ class FakeAppPrefs implements AppPrefs {
   @override
   Future<void> markNotificationPrePromptShown() async =>
       notificationPrePromptShown = true;
+
+  @override
+  String? acceptedPrivacyVersion;
+
+  @override
+  Future<void> setAcceptedPrivacyVersion(String version) async =>
+      acceptedPrivacyVersion = version;
+
+  @override
+  bool telemetryEnabled;
+
+  @override
+  Future<void> setTelemetryEnabled({required bool enabled}) async =>
+      telemetryEnabled = enabled;
+
+  @override
+  bool firstReminderLogged;
+
+  @override
+  Future<void> markFirstReminderLogged() async => firstReminderLogged = true;
+
+  @override
+  bool clearCacheOnStart = false;
+
+  @override
+  Future<void> setClearCacheOnStart({required bool value}) async =>
+      clearCacheOnStart = value;
 }

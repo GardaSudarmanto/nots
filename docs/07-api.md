@@ -76,8 +76,12 @@ Ekstraksi usulan tugas dari teks, suara, atau foto.
 **Request** `{ confirm: "HAPUS" }` → **Response** `{ ok: true }`
 Menghapus Firestore `users/{uid}` (rekursif), Storage `captures/{uid}/`, lalu akun Auth. Dicatat di log audit (uid hash + waktu saja).
 
+Implementasi (S8): `bucket.deleteFiles(captures/{uid}/)` → `recursiveDelete(users/{uid})` → `auth.deleteUser`; Auth terakhir agar kegagalan di tengah bisa diulang. Kata konfirmasi salah → `invalid-argument` (`reason: CONFIRM`). App lalu membatalkan notifikasi lokal, keluar, dan mengosongkan cache Firestore lokal saat dibuka berikutnya.
+
 ## `exportData` *(Should)*
-**Request** `{}` → **Response** `{ url: string, expiresAt: string }` — signed URL file JSON, berlaku 1 jam.
+**Request** `{}` → **Response** `{ fileName: string, exportedAt: string, json: string }`.
+
+*(S8, menyimpang dari draf signed URL 1 jam):* JSON dikembalikan langsung — data satu mahasiswa kecil, jadi tidak perlu file perantara di Storage yang harus dibersihkan lagi atau izin `signBlob`. Isi: `profile`, `tasks` (tanpa `searchText`), `captures`, `usage`, `devices` (tanpa `fcmToken`), `feedback`; Timestamp → ISO 8601. > 8 MB → `resource-exhausted` (`TOO_LARGE`). App menyimpannya ke file lalu membuka lembar bagikan.
 
 ---
 

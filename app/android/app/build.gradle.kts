@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("com.google.firebase.crashlytics")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -88,6 +89,16 @@ android {
             // agar build tetap bisa diverifikasi; AAB itu TIDAK untuk diunggah.
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Unggah mapping R8 ke Crashlytics butuh google-services.json
+            // (dibuat `flutterfire configure`); tanpa itu task-nya gagal.
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled =
+                    fileTree(projectDir) { include("**/google-services.json") }.any()
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ import '../../data/tasks/task_providers.dart';
 import '../../domain/task.dart';
 import '../../domain/task_logic.dart';
 import '../notifications/notification_permission.dart';
+import 'task_analytics.dart';
 
 /// Buat manual (US-2.5) & edit tugas (US-4.3). [taskId] null = buat baru.
 class TaskFormScreen extends ConsumerWidget {
@@ -158,6 +159,7 @@ class _TaskFormState extends ConsumerState<_TaskForm> {
     final actions = ref.read(taskActionsProvider);
     if (_isNew) {
       actions.create(draft);
+      logRemindersScheduled(ref, [draft]);
       // Pastikan tugas baru terlihat di daftar.
       ref
           .read(reminderFilterProvider.notifier)

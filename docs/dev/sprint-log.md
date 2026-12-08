@@ -155,3 +155,33 @@ Belum / risiko:
 - **Akurasi transkrip & ekstraksi suara belum diukur** — dataset eval belum punya sampel suara (target 40, dok 06); masih menunggu kredensial Gemini.
 - Emulator: penyedia heuristik tidak bisa mendengar → transkrip kosong; ketik transkrip untuk mencoba sisa alur.
 - Pencarian lintas teks lengkap capture (bukan hanya potongan) = fitur Pro, belum.
+
+## Sprint 8 — Pengaturan & kepatuhan ✅ (kode) · ⏳ (akurasi, closed testing)
+
+Selesai: US-1.3 (panduan baterai), US-1.4 (hapus akun), FR-44 (ekspor data), persetujuan Kebijakan Privasi (docs/10 §2), analitik (docs/11), Crashlytics, US-W.1 (landing), US-W.2 (Kebijakan Privasi & Syarat), golden tests.
+
+Alur:
+- **Hapus akun:** Pengaturan → Hapus akun → dialog 1 ("tidak bisa dibatalkan", saran ekspor dulu) → dialog 2 (ketik `HAPUS`, tombol "Hapus permanen" baru aktif bila cocok) → `deleteAccount` → batalkan semua notifikasi lokal → tandai cache Firestore dibersihkan → keluar ke Selamat Datang. Gagal (offline) → pesan, tetap masuk.
+- **Ekspor:** Pengaturan → Ekspor data saya → `exportData` → file `nots-data-YYYY-MM-DD.json` → lembar bagikan sistem.
+- **Baterai:** Pengaturan → "Agar pengingat tidak telat" (peringatan bila merek agresif & NOTS masih dibatasi) → langkah per merek (Xiaomi/Redmi/POCO, OPPO, realme, vivo/iQOO, Samsung, Huawei/Honor, Infinix/Tecno/itel, umum) + tombol **Buka pengaturan baterai** dan **Buka "Mulai otomatis"** (merek yang punya). Status dibaca ulang saat kembali dari pengaturan.
+- **Persetujuan:** tombol masuk aktif setelah kotak "Saya setuju dengan Syarat dan Kebijakan Privasi…" dicentang. Versi disimpan di perangkat, lalu `ConsentHost` menyalinnya ke `users/{uid}.consents` begitu `onUserCreate` membuat dokumen. Akun lama / versi kebijakan naik → dialog Setuju/Keluar.
+- **Privasi & data:** sakelar "Statistik & laporan crash" (perangkat) dan "Bantu tingkatkan AI" (`consents.aiImprovement`), tautan Kebijakan Privasi & Syarat.
+
+Keputusan implementasi:
+- **Tanpa izin `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`** — kebijakan Google Play membatasinya untuk app pengingat. App hanya membuka layar sistem (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, cadangan info aplikasi) dan layar "Mulai otomatis" merek lewat `MethodChannel id.nots/battery` di `MainActivity`; status dari `PowerManager.isIgnoringBatteryOptimizations`.
+- **`exportData` mengembalikan JSON langsung**, bukan signed URL (docs/07).
+- **Cache lokal setelah hapus akun:** Firestore hanya bisa `clearPersistence()` sebelum dipakai, jadi dibersihkan saat app dibuka berikutnya (`clear_cache_on_start`). Sampai saat itu data lama masih di penyimpanan app (tidak terlihat karena sudah keluar).
+- **Analitik:** semua event lewat `Analytics` (lib/data/telemetry) dengan parameter metadata saja — test memastikan judul/matkul tidak ikut terkirim. Terpasang: `sign_up`/`login`, `notif_permission_result`, `capture_started`, `extraction_completed`/`_failed`, `review_field_edited` (dihitung dari usulan vs hasil setujui), `reminder_scheduled`, `first_reminder_scheduled` (sekali per perangkat), `notif_action` (ketukan saat app hidup), `task_completed`, `quota_exhausted`, `data_exported`. Bool dikirim 1/0 (GA4 tidak punya tipe bool). Emulator: tidak mengirim apa pun, hanya mencetak `[analytics] …` di konsol.
+- **Crashlytics:** `FlutterError.onError` + `PlatformDispatcher.onError` (fatal), gagal tulis tugas & ekstraksi tak terduga (non-fatal). Plugin Gradle `com.google.firebase.crashlytics` dipasang (build ID wajib, tanpa itu SDK native crash saat start); unggah mapping R8 hanya aktif bila ada `google-services.json`.
+- **Tautan kebijakan** = `https://<projectId>.web.app/privasi` sampai domain dibeli (`--dart-define=SITE_URL=…`).
+- **Situs statis tanpa build step** (bukan Astro) — 5 halaman, CSS/JS kecil, tanpa font eksternal; LCP lokal ~0,3 dtk. GA4 hanya dimuat bila `GA_ID` diisi. Halaman `/hapus-akun` memenuhi syarat Google Play (URL web permintaan hapus akun).
+- **Build release kini diverifikasi** (Android SDK di environment cloud): `flutter build apk --release --flavor prod` sempat gagal di R8 karena plugin ML Kit mereferensikan pengenal teks Cina/Jepang/Korea/Devanagari yang tidak dipasang (bug sejak S6, belum pernah ketahuan) → `android/app/proguard-rules.pro` dengan `-dontwarn`. APK release lolos cek alignment 16 KB.
+- **Golden tests** (`test/golden`, tag `golden`): Selamat Datang, Daftar, Pengaturan, Panduan baterai. Hanya dibandingkan di Linux (CI); perbarui dengan `flutter test --update-goldens test/golden`.
+
+Belum / risiko:
+- **Akurasi ≥ 90% belum diukur** — butuh kunci Gemini (atau Vertex) dan dataset eval ≥ 70 teks (saat ini 8). Ini gerbang M3.
+- **Closed testing (staging) belum** — butuh project Firebase sungguhan (`flutterfire configure` → `google-services.json`), akun Play Console, dan URL kebijakan online.
+- Dokumen hukum masih **draf**: isian nama badan usaha, alamat, email kontak, usia minimum (17+/18+) harus dilengkapi; perlu tinjauan konsultan (docs/10 §6).
+- `notif_action` dari tombol notifikasi saat app di latar (isolate terpisah) belum tercatat; `reminder_fired` belum.
+- Layar "Mulai otomatis" merek: nama kelas berbeda antarversi OS — perlu dicek di HP nyata; bila tidak ketemu, app menampilkan pesan dan pengguna mengikuti langkah teks.
+- Hapus akun tidak meminta login ulang (re-auth); dua konfirmasi dianggap cukup untuk MVP.

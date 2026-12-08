@@ -1,0 +1,3 @@
+tags:
+  golden:
+    # Golden dibandingkan hanya di Linux (lihat test/golden/).

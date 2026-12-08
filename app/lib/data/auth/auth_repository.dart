@@ -34,13 +34,14 @@ abstract interface class AuthRepository {
   /// Memancarkan pengguna saat ini, `null` bila belum masuk.
   Stream<AppUser?> authStateChanges();
 
-  /// Melempar [AuthFailure] bila gagal atau dibatalkan.
-  Future<void> signInWithGoogle();
+  /// Melempar [AuthFailure] bila gagal atau dibatalkan. Mengembalikan true
+  /// bila akun baru dibuat (event `sign_up` vs `login`).
+  Future<bool> signInWithGoogle();
 
   /// Hanya tersedia saat memakai Firebase Emulator (dev).
   bool get supportsEmulatorSignIn;
 
-  Future<void> signInWithEmulatorTestUser();
+  Future<bool> signInWithEmulatorTestUser();
 
   Future<void> signOut();
 }

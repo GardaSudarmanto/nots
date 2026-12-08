@@ -27,7 +27,7 @@ erDiagram
 | `planExpiresAt` | timestamp? | backend |
 | `defaultReminderOffsets` | number[] | menit, default `[1440, 180]` |
 | `university` | string? | opsional, untuk segmentasi |
-| `consents` | map | `{ privacyVersion, acceptedAt, aiImprovement: bool }` |
+| `consents` | map | `{ privacyVersion, acceptedAt, aiImprovement: bool }` — ditulis klien: centang di Selamat Datang → disalin setelah `onUserCreate` membuat dokumen; versi lama → dialog persetujuan ulang *(S8)* |
 | `createdAt` / `updatedAt` | timestamp | |
 
 ### `users/{uid}/tasks/{taskId}`

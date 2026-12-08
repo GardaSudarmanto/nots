@@ -1,20 +1,32 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/env/links.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/auth/auth_providers.dart';
 import '../../data/auth/auth_repository.dart';
 import 'sign_in_controller.dart';
 
 /// Layar 1 — Selamat Datang (BP Tabel 9).
-class WelcomeScreen extends ConsumerWidget {
+class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
   static const googleButtonKey = Key('welcome.google');
   static const emulatorButtonKey = Key('welcome.emulator');
+  static const consentKey = Key('welcome.consent');
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
+  /// Persetujuan eksplisit sebelum masuk (docs/10 §2, UU PDP).
+  bool _agreed = false;
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen(signInControllerProvider, (_, next) {
       final error = next.error;
       if (error is AuthFailure && error.userMessage.isNotEmpty) {
@@ -25,6 +37,7 @@ class WelcomeScreen extends ConsumerWidget {
     });
 
     final isLoading = ref.watch(signInControllerProvider).isLoading;
+    final canSignIn = _agreed && !isLoading;
     final supportsEmulator = ref
         .watch(authRepositoryProvider)
         .supportsEmulatorSignIn;
@@ -63,9 +76,14 @@ class WelcomeScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.xl),
                     const _Steps(),
                     const Spacer(),
+                    _ConsentCheckbox(
+                      value: _agreed,
+                      onChanged: (v) => setState(() => _agreed = v),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     FilledButton.icon(
-                      key: googleButtonKey,
-                      onPressed: isLoading
+                      key: WelcomeScreen.googleButtonKey,
+                      onPressed: !canSignIn
                           ? null
                           : () => ref
                                 .read(signInControllerProvider.notifier)
@@ -81,8 +99,8 @@ class WelcomeScreen extends ConsumerWidget {
                     if (supportsEmulator) ...[
                       const SizedBox(height: AppSpacing.sm),
                       OutlinedButton(
-                        key: emulatorButtonKey,
-                        onPressed: isLoading
+                        key: WelcomeScreen.emulatorButtonKey,
+                        onPressed: !canSignIn
                             ? null
                             : () => ref
                                   .read(signInControllerProvider.notifier)
@@ -90,12 +108,6 @@ class WelcomeScreen extends ConsumerWidget {
                         child: const Text('Masuk sebagai penguji (emulator)'),
                       ),
                     ],
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Dengan masuk, kamu menyetujui Syarat & Kebijakan Privasi NOTS.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall,
-                    ),
                   ],
                 ),
               ),
@@ -190,6 +202,83 @@ class _Steps extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _ConsentCheckbox extends StatefulWidget {
+  const _ConsentCheckbox({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_ConsentCheckbox> createState() => _ConsentCheckboxState();
+}
+
+class _ConsentCheckboxState extends State<_ConsentCheckbox> {
+  late final _privacy = TapGestureRecognizer()
+    ..onTap = () => _open(SiteLinks.privacy);
+  late final _terms = TapGestureRecognizer()
+    ..onTap = () => _open(SiteLinks.terms);
+
+  Future<void> _open(Uri uri) =>
+      launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  @override
+  void dispose() {
+    _privacy.dispose();
+    _terms.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const link = TextStyle(
+      color: AppColors.primary,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.underline,
+    );
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Checkbox(
+            key: WelcomeScreen.consentKey,
+            value: widget.value,
+            onChanged: (v) => widget.onChanged(v ?? false),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => widget.onChanged(!widget.value),
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm + 2),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'Saya setuju dengan '),
+                      TextSpan(text: 'Syarat', style: link, recognizer: _terms),
+                      const TextSpan(text: ' dan '),
+                      TextSpan(
+                        text: 'Kebijakan Privasi',
+                        style: link,
+                        recognizer: _privacy,
+                      ),
+                      const TextSpan(
+                        text:
+                            ' NOTS, termasuk pemrosesan teks/foto/suara '
+                            'yang saya kirim oleh penyedia AI.',
+                      ),
+                    ],
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

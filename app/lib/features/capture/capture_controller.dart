@@ -1,11 +1,13 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/clock.dart';
 import '../../data/extraction/extraction_repository.dart';
 import '../../data/media/media.dart';
 import '../../data/tasks/task_providers.dart';
+import '../../data/telemetry/telemetry.dart';
 import '../../domain/extraction.dart';
 import '../../domain/review_logic.dart';
 import '../../domain/task.dart';
@@ -140,6 +142,37 @@ class CaptureController extends Notifier<CaptureState> {
   @override
   CaptureState build() => CaptureState(captureId: newCaptureId());
 
+  /// Awal sesi untuk `seconds_since_capture_start` (docs/11). Diatur saat
+  /// tangkapan pertama dianalisis — bukan saat layar dibuka.
+  DateTime? _startedAt;
+  String? _startedCaptureId;
+
+  /// Detik sejak tangkapan pertama dikirim sampai sekarang (null bila belum).
+  int? secondsSinceStart() {
+    final s = _startedAt;
+    if (s == null) return null;
+    return ref.read(clockProvider)().difference(s).inSeconds;
+  }
+
+  CaptureType get _type => switch (state.kind) {
+    CaptureKind.text => CaptureType.text,
+    CaptureKind.photo => CaptureType.photo,
+    CaptureKind.voice => CaptureType.voice,
+  };
+
+  void _logStart() {
+    if (_startedCaptureId == state.captureId) return;
+    if (state.result == null) {
+      _startedCaptureId = state.captureId;
+      _startedAt = ref.read(clockProvider)();
+      unawaited(
+        ref
+            .read(analyticsProvider)
+            .captureStarted(_type, shared: state.origin == CaptureOrigin.share),
+      );
+    }
+  }
+
   /// Sesi teks baru (tab Buat → Teks, share teks, atau setelah disetujui).
   void reset({String text = '', CaptureOrigin origin = CaptureOrigin.inApp}) =>
       state = CaptureState(
@@ -201,9 +234,13 @@ class CaptureController extends Notifier<CaptureState> {
   /// Mengirim ke AI. Mengembalikan true bila berhasil (→ Tinjau Hasil).
   Future<bool> analyze() async {
     if (!state.canSubmit) return false;
+    _logStart();
     state = state.copyWith(phase: CapturePhase.analyzing, clearFailure: true);
     final repo = ref.read(extractionRepositoryProvider);
+    final analytics = ref.read(analyticsProvider);
+    final type = _type;
     final now = ref.read(clockProvider)();
+    final watch = Stopwatch()..start();
     final s = state;
     try {
       final ExtractionResult result;
@@ -249,6 +286,14 @@ class CaptureController extends Notifier<CaptureState> {
           kind: s.kind,
         );
       }
+      unawaited(
+        analytics.extractionCompleted(
+          type,
+          proposals: result.proposals.length,
+          needsReview: result.proposals.where((p) => p.needsReview).length,
+          latencyMs: watch.elapsedMilliseconds,
+        ),
+      );
       if (!ref.mounted) return false;
       state = state.copyWith(
         phase: CapturePhase.reviewing,
@@ -265,6 +310,10 @@ class CaptureController extends Notifier<CaptureState> {
       );
       return true;
     } on ExtractionException catch (e) {
+      unawaited(analytics.extractionFailed(type, e.failure.name));
+      if (e.failure == ExtractionFailure.quotaExceeded) {
+        unawaited(analytics.quotaExhausted('free'));
+      }
       if (!ref.mounted) return false;
       state = state.copyWith(
         phase: CapturePhase.failed,
@@ -274,7 +323,13 @@ class CaptureController extends Notifier<CaptureState> {
       return false;
     } on Object catch (e, st) {
       // Isi pesan pengguna tidak dicatat — hanya jenis error (NFR-24).
-      debugPrint('Ekstraksi gagal (tak terduga): $e\n$st');
+      debugPrint('Ekstraksi gagal (tak terduga): $e');
+      unawaited(analytics.extractionFailed(type, 'unknown'));
+      unawaited(
+        ref
+            .read(crashReporterProvider)
+            .recordError(e, st, reason: 'extraction'),
+      );
       if (!ref.mounted) return false;
       state = state.copyWith(
         phase: CapturePhase.failed,

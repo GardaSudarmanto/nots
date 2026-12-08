@@ -11,7 +11,7 @@
 | [`functions/`](functions/) | Backend serverless | Cloud Functions (TypeScript, Node 22) |
 | [`firestore.rules`](firestore.rules), [`storage.rules`](storage.rules) | Aturan akses data | Firebase Security Rules |
 | [`eval/`](eval/) | Set evaluasi AI ekstraksi | JSONL |
-| [`web/`](web/) | Landing page (Sprint 8) | — |
+| [`web/`](web/) | Landing page, Kebijakan Privasi, Syarat, Hapus akun (statis, Firebase Hosting) | — |
 | [`docs/`](docs/) | PRD, SRS, arsitektur, roadmap, dll. — **mulai baca dari [docs/README.md](docs/README.md)** | Markdown |
 | [`scripts/`](scripts/) | Skrip bantu pengembangan | Bash |
 
@@ -58,6 +58,7 @@ CI (GitHub Actions) menjalankan semuanya di setiap PR: [.github/workflows](.gith
 | S5 Konfirmasi | ✅ (akurasi prompt belum diukur) | layar Tangkap Teks → "AI menganalisis…" → Tinjau Hasil (edit, centang, Perlu dicek, pilihan pengingat) → Setujui dan jadwalkan; ekstrak ulang dengan captureId sama |
 | S6 Share + Foto | ✅ (perlu uji di HP nyata) | "Bagikan ke NOTS" teks & gambar (Android), layar Dibagikan ke NOTS (login dulu lalu lanjut), Tangkap Foto (kompres ≤1600 px, OCR pratinjau ML Kit, "N tanggal terdeteksi"), ekstraksi foto multimodal di backend |
 | S7 Suara + kuota | ✅ (perlu uji di HP nyata) | Tangkap Suara (rekam ≤ 2 menit, gelombang & durasi, transkrip AI bisa diedit, izin mikrofon), sisa kuota & kuota habis di tab Buat, Cari (judul/matkul/catatan/teks sumber), `purgeExpiredMedia` harian |
-| S8 Pengaturan & kepatuhan | ⏭ berikutnya | hapus akun, ekspor data, panduan baterai, analitik, Crashlytics, landing page + Kebijakan Privasi |
+| S8 Pengaturan & kepatuhan | ✅ (akurasi ≥ 90% & closed testing menunggu kredensial) | hapus akun (2x konfirmasi) + `deleteAccount`, ekspor data + `exportData`, panduan baterai per merek, persetujuan kebijakan saat masuk, Privasi & data (statistik/crash, izin perbaikan AI), analitik event docs/11, Crashlytics, landing + Kebijakan Privasi + Syarat + Hapus akun, golden tests |
+| S9 Beta tertutup | ⏭ berikutnya | onboarding penguji, uji kebergunaan, matriks perangkat notifikasi, "Hasil AI salah?" |
 
 Catatan implementasi & penyimpangan dari dokumen: [docs/dev/sprint-log.md](docs/dev/sprint-log.md). Roadmap: [docs/12-roadmap-sprint.md](docs/12-roadmap-sprint.md).

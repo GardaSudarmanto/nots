@@ -9,6 +9,7 @@ import '../../core/utils/clock.dart';
 import '../../data/notifications/notification_gateway.dart';
 import '../../data/notifications/notification_providers.dart';
 import '../../data/tasks/task_providers.dart';
+import '../../data/telemetry/telemetry.dart';
 import '../../domain/task.dart';
 
 /// Menjaga notifikasi terjadwal tetap sinkron dengan data (FR-22, FR-23)
@@ -82,6 +83,7 @@ class _ReminderSyncHostState extends ConsumerState<ReminderSyncHost>
   }
 
   Future<void> _onTap(NotificationTap tap) async {
+    unawaited(ref.read(analyticsProvider).notifAction(tap.actionId ?? 'open'));
     if (tap.actionId == null) {
       // Notifikasi akun lain (sisa sebelum ganti akun) → abaikan.
       if (ref.read(currentUidProvider) != tap.payload.uid) return;

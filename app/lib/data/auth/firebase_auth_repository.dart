@@ -25,7 +25,7 @@ class FirebaseAuthRepository implements AuthRepository {
       _auth.authStateChanges().map((u) => u == null ? null : _toAppUser(u));
 
   @override
-  Future<void> signInWithGoogle() async {
+  Future<bool> signInWithGoogle() async {
     try {
       final account = await _google.authenticate();
       final idToken = account.authentication.idToken;
@@ -35,9 +35,10 @@ class FirebaseAuthRepository implements AuthRepository {
           'idToken null — pastikan GOOGLE_SERVER_CLIENT_ID diisi.',
         );
       }
-      await _auth.signInWithCredential(
+      final cred = await _auth.signInWithCredential(
         GoogleAuthProvider.credential(idToken: idToken),
       );
+      return cred.additionalUserInfo?.isNewUser ?? false;
     } on GoogleSignInException catch (e) {
       throw AuthFailure(mapGoogleSignInCode(e.code), e.description);
     } on FirebaseAuthException catch (e) {
@@ -48,7 +49,7 @@ class FirebaseAuthRepository implements AuthRepository {
   /// Auth Emulator menerima ID token Google palsu (JSON tanpa tanda tangan).
   /// Memungkinkan demo login tanpa project Firebase sungguhan.
   @override
-  Future<void> signInWithEmulatorTestUser() async {
+  Future<bool> signInWithEmulatorTestUser() async {
     if (!supportsEmulatorSignIn) {
       throw const AuthFailure(AuthFailureCode.configuration, 'Bukan emulator');
     }
@@ -58,9 +59,10 @@ class FirebaseAuthRepository implements AuthRepository {
       'email_verified': true,
       'name': 'Naya Penguji',
     });
-    await _auth.signInWithCredential(
+    final cred = await _auth.signInWithCredential(
       GoogleAuthProvider.credential(idToken: fakeIdToken),
     );
+    return cred.additionalUserInfo?.isNewUser ?? false;
   }
 
   @override

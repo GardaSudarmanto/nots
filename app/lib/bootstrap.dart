@@ -37,9 +37,12 @@ import 'data/telemetry/telemetry.dart';
 /// google_sign_in v7 di Android. Isi via --dart-define.
 const _googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
-Future<void> bootstrap(Flavor flavor) async {
+Future<void> bootstrap(Flavor flavor, {bool emulatorByDefault = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final config = AppConfig.fromEnvironment(flavor);
+  final config = AppConfig.fromEnvironment(
+    flavor,
+    emulatorByDefault: emulatorByDefault,
+  );
 
   await initializeDateFormatting('id_ID');
   final prefs = await SharedAppPrefs.create();

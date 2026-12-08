@@ -19,9 +19,17 @@ class AppConfig {
 
   /// `--dart-define=USE_EMULATOR=true` menghubungkan app ke Firebase Emulator
   /// Suite lokal (project `demo-nots`), tanpa butuh project Firebase sungguhan.
-  factory AppConfig.fromEnvironment(Flavor flavor) => AppConfig(
+  ///
+  /// [emulatorByDefault]: dipakai bila `USE_EMULATOR` tidak diisi sama sekali
+  /// (titik masuk `flutter run` polos → emulator).
+  factory AppConfig.fromEnvironment(
+    Flavor flavor, {
+    bool emulatorByDefault = false,
+  }) => AppConfig(
     flavor: flavor,
-    useEmulator: const bool.fromEnvironment('USE_EMULATOR'),
+    useEmulator: const bool.hasEnvironment('USE_EMULATOR')
+        ? const bool.fromEnvironment('USE_EMULATOR')
+        : emulatorByDefault,
   );
 
   final Flavor flavor;

@@ -49,3 +49,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # `flutter run` / `flutter build` tanpa --flavor → dev.
+  default-flavor: dev

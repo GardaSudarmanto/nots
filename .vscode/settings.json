@@ -1,0 +1,4 @@
+{
+  // Template Dart di dalam firebase-tools (npm) bukan kode NOTS.
+  "dart.analysisExcludedFolders": ["functions/node_modules"]
+}

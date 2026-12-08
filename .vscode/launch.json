@@ -1,0 +1,34 @@
+{
+  // Pilih konfigurasi di panel Run and Debug (Ctrl+Shift+D), lalu F5.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "NOTS dev (emulator Firebase)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "app",
+      "program": "lib/main_dev.dart",
+      "args": ["--flavor", "dev", "--dart-define=USE_EMULATOR=true"]
+    },
+    {
+      "name": "NOTS dev (emulator Firebase, HP fisik — isi IP laptop)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "app",
+      "program": "lib/main_dev.dart",
+      "args": [
+        "--flavor", "dev",
+        "--dart-define=USE_EMULATOR=true",
+        "--dart-define=EMULATOR_HOST=192.168.1.10"
+      ]
+    },
+    {
+      "name": "NOTS staging (project sungguhan)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "app",
+      "program": "lib/main_staging.dart",
+      "args": ["--flavor", "staging"]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -225,7 +225,8 @@ class CaptureController extends Notifier<CaptureState> {
                   extension: media.extension,
                   contentType: media.contentType,
                 );
-          } on Object {
+          } on Object catch (e) {
+            debugPrint('Unggah media gagal: $e');
             throw const ExtractionException(ExtractionFailure.offline);
           }
           if (!ref.mounted) return false;
@@ -271,7 +272,9 @@ class CaptureController extends Notifier<CaptureState> {
         lastQuota: e.quota,
       );
       return false;
-    } on Object {
+    } on Object catch (e, st) {
+      // Isi pesan pengguna tidak dicatat — hanya jenis error (NFR-24).
+      debugPrint('Ekstraksi gagal (tak terduga): $e\n$st');
       if (!ref.mounted) return false;
       state = state.copyWith(
         phase: CapturePhase.failed,

@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:uuid/uuid.dart';
@@ -104,7 +105,8 @@ class FunctionsExtractionRepository implements ExtractionRepository {
     final data = await _call('extractTasks', body);
     try {
       return parseExtractionResponse(data);
-    } on FormatException {
+    } on FormatException catch (e) {
+      debugPrint('Respons extractTasks tidak sesuai kontrak: ${e.message}');
       throw const ExtractionException(ExtractionFailure.unknown);
     }
   }
@@ -122,6 +124,7 @@ class FunctionsExtractionRepository implements ExtractionRepository {
           .call<Map<Object?, Object?>>(body);
       return res.data;
     } on FirebaseFunctionsException catch (e) {
+      debugPrint('$name gagal: code=${e.code} message=${e.message}');
       final details = e.details;
       final reason = details is Map ? details['reason'] as String? : null;
       final quota = details is Map && details['quota'] is Map

@@ -7,8 +7,13 @@ import 'flavor.dart';
 
 /// Opsi untuk Firebase Emulator Suite. Project ID berawalan `demo-` membuat
 /// emulator berjalan sepenuhnya offline tanpa project sungguhan.
+///
+/// `apiKey` palsu tapi harus berformat kunci Google (`A` + 38 karakter
+/// `[A-Za-z0-9_-]`): SDK Android (Firebase Installations, dipakai Functions)
+/// menolak format lain dengan "Please set a valid API key", bahkan saat
+/// memakai emulator.
 const emulatorFirebaseOptions = FirebaseOptions(
-  apiKey: 'demo-api-key',
+  apiKey: 'AIzaSyDemo-NOTS-local-emulator-only-000',
   appId: '1:000000000000:android:0000000000000000000000',
   messagingSenderId: '000000000000',
   projectId: 'demo-nots',

@@ -15,7 +15,10 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "id.nots.nots"
-    compileSdk = flutter.compileSdkVersion
+    // Plugin terbaru (flutter_local_notifications, permission_handler,
+    // receive_sharing_intent, androidx.core 1.19) butuh compileSdk ≥ 37.
+    // Tidak mengubah targetSdk/minSdk (perilaku runtime tetap).
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

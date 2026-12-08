@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nots/domain/task.dart';
+import 'package:nots/features/tasks/task_card.dart';
 import 'package:nots/features/create/create_screen.dart';
 import 'package:nots/features/reminders/reminders_screen.dart';
 import 'package:nots/features/tasks/task_detail_screen.dart';
@@ -65,7 +66,9 @@ void main() {
 
       expect(find.text('Pengingat dijadwalkan 🎉'), findsOneWidget);
       expect(find.text('Laporan praktikum modul 3'), findsOneWidget);
-      expect(find.text('Basis Data · Besok 23.59'), findsOneWidget);
+      expect(find.text('Basis Data'), findsOneWidget);
+      expect(find.text('Besok, 8 Desember'), findsOneWidget);
+      expect(find.text('Tanpa jam'), findsOneWidget);
       final besok = t.widget<ChoiceChip>(
         find.widgetWithText(ChoiceChip, 'Besok'),
       );
@@ -147,7 +150,13 @@ void main() {
       await pumpSignedIn(t, seed);
 
       await tapChip(t, '7 hari');
-      expect(find.text('PBO · Jumat 23.59'), findsOneWidget);
+      await t.scrollUntilVisible(
+        find.text('PBO'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('PBO'), findsOneWidget);
+      expect(find.text('Jumat, 11 Desember'), findsOneWidget);
 
       await tapChip(t, 'Selesai');
       expect(find.text('Sudah beres'), findsOneWidget);
@@ -162,7 +171,7 @@ void main() {
 
       final kuisCard = find.ancestor(
         of: find.text('Kuis Kalkulus'),
-        matching: find.byType(Card),
+        matching: find.byType(TaskCard),
       );
       await t.tap(
         find.descendant(of: kuisCard, matching: find.byType(Checkbox)),

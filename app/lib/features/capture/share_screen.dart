@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/nots_ui.dart';
 import 'capture_controller.dart';
+import 'capture_layout.dart';
 import 'capture_text_screen.dart';
 
 /// Catatan privasi di layar share (US-2.4).
@@ -16,12 +18,31 @@ class ShareNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
       decoration: BoxDecoration(
         color: AppColors.ai,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: AppColors.aiOutline),
       ),
-      child: const CaptureHint(icon: Icons.lock_outline_rounded, text: text),
+      child: const Row(
+        children: [
+          Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.primary),
+          SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -75,66 +96,103 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
     final state = ref.watch(captureProvider);
     final analyzing = state.phase == CapturePhase.analyzing;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dibagikan ke NOTS')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+    final theme = Theme.of(context);
+    return CaptureScaffold(
+      eyebrow: 'Bagikan ke NOTS',
+      title: 'Dari grup, jadi ingat.',
+      topLabel: 'Bagikan → Konfirmasi',
+      busy: analyzing,
+      header: const ShareNotice(),
+      footnote:
+          'AI menyusun usulan pengingat dari pesan ini. Belum menjadi '
+          'pengingat sampai kamu mengonfirmasi.',
+      cta: analyzing
+          ? const AnalyzingIndicator()
+          : PrimaryCta(
+              buttonKey: ShareScreen.continueKey,
+              label: 'Lanjut ke konfirmasi',
+              onPressed: state.canSubmit ? _continue : null,
+            ),
+      secondary: TextButton(
+        key: ShareScreen.cancelKey,
+        onPressed: analyzing ? null : _cancel,
+        child: const Text('Batalkan impor'),
+      ),
+      children: [
+        SoftCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ShareNotice(),
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                key: ShareScreen.textKey,
-                controller: _text,
-                enabled: !analyzing,
-                minLines: 4,
-                maxLines: 12,
-                keyboardType: TextInputType.multiline,
-                decoration: InputDecoration(
-                  labelText: 'Pesan yang dibagikan',
-                  alignLabelWithHint: true,
-                  errorText: state.tooLong
-                      ? 'Terlalu panjang, potong bagian yang berisi tugas saja.'
-                      : null,
-                  helperText: '${state.length} / $kCaptureMaxChars',
-                ),
-                onChanged: ref.read(captureProvider.notifier).setText,
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFDDF3E3),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.forum_rounded,
+                      size: 20,
+                      color: Color(0xFF1E7A45),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pesan yang dibagikan',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          '${state.length} / $kCaptureMaxChars karakter',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              const CaptureHint(
-                icon: Icons.verified_user_outlined,
-                text: 'Belum jadi pengingat sebelum kamu cek & setujui di langkah berikutnya.',
-              ),
-              if (state.phase == CapturePhase.failed &&
-                  state.failure != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                CaptureFailureCard(
-                  failure: state.failure!,
-                  onRetry: state.failure!.retryable ? _continue : null,
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.only(left: AppSpacing.md),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: AppColors.aiOutline, width: 3),
+                  ),
                 ),
-              ],
-              const SizedBox(height: AppSpacing.xl),
-              if (analyzing)
-                const AnalyzingIndicator()
-              else
-                FilledButton.icon(
-                  key: ShareScreen.continueKey,
-                  onPressed: state.canSubmit ? _continue : null,
-                  icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('Lanjut ke konfirmasi'),
+                child: TextField(
+                  key: ShareScreen.textKey,
+                  controller: _text,
+                  enabled: !analyzing,
+                  minLines: 3,
+                  maxLines: 12,
+                  keyboardType: TextInputType.multiline,
+                  style: kSourceTextStyle,
+                  decoration: bareInput(
+                    error: state.tooLong
+                        ? 'Terlalu panjang, potong bagian yang berisi tugas saja.'
+                        : null,
+                  ),
+                  onChanged: ref.read(captureProvider.notifier).setText,
                 ),
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(
-                key: ShareScreen.cancelKey,
-                onPressed: analyzing ? null : _cancel,
-                child: const Text('Batalkan impor'),
               ),
             ],
           ),
         ),
-      ),
+        if (state.phase == CapturePhase.failed && state.failure != null) ...[
+          const SizedBox(height: AppSpacing.lg),
+          CaptureFailureCard(
+            failure: state.failure!,
+            onRetry: state.failure!.retryable ? _continue : null,
+          ),
+        ],
+      ],
     );
   }
 }

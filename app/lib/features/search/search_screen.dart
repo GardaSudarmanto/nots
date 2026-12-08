@@ -7,6 +7,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/utils/clock.dart';
 import '../../data/tasks/task_providers.dart';
 import '../../domain/task_logic.dart';
+import '../../core/widgets/nots_ui.dart';
 import '../tasks/task_card.dart';
 import '../tasks/task_feedback.dart';
 
@@ -89,13 +90,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     );
                   }
                   final t = hits[i - 1];
-                  return TaskCard(
+                  return SoftCard(
                     key: ValueKey(t.id),
-                    task: t,
-                    now: now,
-                    onTap: () => context.push(Routes.taskDetail(t.id)),
-                    onToggleDone: (done) =>
-                        setDoneWithUndo(context, ref, t, done: done),
+                    padding: EdgeInsets.zero,
+                    child: TaskCard(
+                      task: t,
+                      now: now,
+                      showDay: true,
+                      onTap: () => context.push(Routes.taskDetail(t.id)),
+                      onToggleDone: (done) =>
+                          setDoneWithUndo(context, ref, t, done: done),
+                    ),
                   );
                 },
               ),

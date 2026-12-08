@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/utils/clock.dart';
 import '../../core/utils/greeting.dart';
+import '../../core/widgets/nots_ui.dart';
 import '../../data/auth/auth_providers.dart';
 import '../../data/tasks/task_providers.dart';
 import '../../domain/task.dart';
@@ -32,6 +34,7 @@ class RemindersScreen extends ConsumerWidget {
     final hasAnyTask = allTasks.value?.isNotEmpty ?? false;
 
     return Scaffold(
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: hasAnyTask
           ? FloatingActionButton.extended(
               key: newTaskButtonKey,
@@ -46,17 +49,36 @@ class RemindersScreen extends ConsumerWidget {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.xl,
+                AppSpacing.lg,
                 AppSpacing.xl,
-                AppSpacing.xl,
-                AppSpacing.md,
+                AppSpacing.sm,
               ),
               sliver: SliverList.list(
                 children: [
-                  Text(
-                    greetingFor(now, name: user?.displayName),
-                    style: theme.textTheme.headlineMedium,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SmallCapsLabel(
+                              DateFormat('EEEE, d MMMM y', 'id_ID').format(now),
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              '${greetingFor(now, name: user?.displayName)}.',
+                              style: theme.textTheme.headlineLarge,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      InitialsAvatar(name: user?.displayName),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Ini tugas yang perlu kamu ingat.',
                     style: theme.textTheme.bodyMedium,
@@ -75,11 +97,15 @@ class RemindersScreen extends ConsumerWidget {
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search_rounded),
                       hintText: 'Cari tugas atau mata kuliah',
+                      border: _searchBorder,
+                      enabledBorder: _searchBorder,
+                      disabledBorder: _searchBorder,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
                     child: Row(
                       children: [
                         for (final f in ReminderFilter.values)
@@ -88,7 +114,14 @@ class RemindersScreen extends ConsumerWidget {
                               right: AppSpacing.sm,
                             ),
                             child: ChoiceChip(
-                              label: Text(f.label),
+                              label: Text(
+                                f.label,
+                                style: TextStyle(
+                                  color: f == filter
+                                      ? AppColors.onPrimary
+                                      : AppColors.textPrimary,
+                                ),
+                              ),
                               selected: f == filter,
                               onSelected: (_) => ref
                                   .read(reminderFilterProvider.notifier)
@@ -136,14 +169,27 @@ class RemindersScreen extends ConsumerWidget {
                           AppSpacing.lg,
                           0,
                           AppSpacing.lg,
-                          96,
+                          104,
                         ),
-                        sliver: SliverList.separated(
-                          itemCount: tasks.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: AppSpacing.sm),
-                          itemBuilder: (context, i) =>
-                              _taskCard(context, ref, tasks[i], now),
+                        sliver: SliverList.list(
+                          children: [
+                            for (final section in _sections(
+                              tasks,
+                              now,
+                              done: filter == ReminderFilter.done,
+                            ))
+                              _SectionBlock(
+                                section: section,
+                                done: filter == ReminderFilter.done,
+                                buildTask: (t) => _taskCard(
+                                  context,
+                                  ref,
+                                  t,
+                                  now,
+                                  showDay: filter == ReminderFilter.done,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -154,13 +200,124 @@ class RemindersScreen extends ConsumerWidget {
     );
   }
 
-  Widget _taskCard(BuildContext context, WidgetRef ref, Task t, DateTime now) {
+  static const _searchBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+    borderSide: BorderSide(color: AppColors.outline),
+  );
+
+  Widget _taskCard(
+    BuildContext context,
+    WidgetRef ref,
+    Task t,
+    DateTime now, {
+    bool showDay = false,
+  }) {
     return TaskCard(
       key: ValueKey(t.id),
       task: t,
       now: now,
+      showDay: showDay,
       onTap: () => context.push(Routes.taskDetail(t.id)),
       onToggleDone: (done) => setDoneWithUndo(context, ref, t, done: done),
+    );
+  }
+
+  /// Kelompokkan per hari tenggat: "Terlambat", "Hari ini",
+  /// "Besok, 27 Oktober", "Rabu, 28 Oktober", … (urutan dipertahankan).
+  static List<_Section> _sections(
+    List<Task> tasks,
+    DateTime now, {
+    required bool done,
+  }) {
+    if (done) return [_Section('Sudah selesai', tasks)];
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <_Section>[];
+    for (final t in tasks) {
+      final due = t.dueAt.toLocal();
+      final day = DateTime(due.year, due.month, due.day);
+      final diff = DateTime.utc(
+        day.year,
+        day.month,
+        day.day,
+      ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+      final title = !t.dueAt.isAfter(now) && diff < 0
+          ? 'Terlambat'
+          : diff <= 0
+          ? 'Hari ini'
+          : diff == 1
+          ? 'Besok, ${DateFormat('d MMMM', 'id_ID').format(due)}'
+          : DateFormat('EEEE, d MMMM', 'id_ID').format(due);
+      if (out.isNotEmpty && out.last.title == title) {
+        out.last.tasks.add(t);
+      } else {
+        out.add(_Section(title, [t]));
+      }
+    }
+    return out;
+  }
+}
+
+class _Section {
+  _Section(this.title, List<Task> tasks) : tasks = [...tasks];
+
+  final String title;
+  final List<Task> tasks;
+}
+
+class _SectionBlock extends StatelessWidget {
+  const _SectionBlock({
+    required this.section,
+    required this.done,
+    required this.buildTask,
+  });
+
+  final _Section section;
+  final bool done;
+  final Widget Function(Task) buildTask;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final count = section.tasks.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(section.title, style: theme.textTheme.titleLarge),
+                ),
+                Text(
+                  done ? '$count tugas' : '$count belum selesai',
+                  style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          SoftCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0)
+                    const Divider(
+                      indent: AppSpacing.lg,
+                      endIndent: AppSpacing.lg,
+                    ),
+                  buildTask(section.tasks[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

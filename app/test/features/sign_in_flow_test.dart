@@ -37,7 +37,7 @@ void main() {
       await t.pumpAndSettle();
 
       expect(auth.signInCalls, 1);
-      expect(find.text('Pagi, Naya'), findsOneWidget);
+      expect(find.text('Pagi, Naya.'), findsOneWidget);
       expect(find.text('Belum ada tugas.'), findsOneWidget);
       for (final label in ['Hari ini', 'Besok', '7 hari', 'Semua']) {
         expect(find.widgetWithText(ChoiceChip, label), findsOneWidget);

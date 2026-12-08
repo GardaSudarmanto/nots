@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/nots_ui.dart';
 import '../../domain/extraction.dart';
 import '../../data/extraction/extraction_repository.dart';
 import 'capture_controller.dart';
+import 'capture_layout.dart';
 import 'capture_mode.dart';
 
 /// Layar 3 — Tangkap: Teks (US-2.1).
@@ -65,94 +67,106 @@ class _CaptureTextScreenState extends ConsumerState<CaptureTextScreen> {
     final analyzing = state.phase == CapturePhase.analyzing;
     final quota = state.lastQuota ?? ref.watch(quotaProvider).value;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tangkap tugas')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return CaptureScaffold(
+      title: 'Ada tugas apa?',
+      subtitle: 'Tempel atau ketik pesan tugas. AI akan merapikannya.',
+      busy: analyzing,
+      header: CaptureModeSegments(
+        current: CaptureKind.text,
+        enabled: !analyzing,
+      ),
+      cta: analyzing
+          ? const AnalyzingIndicator()
+          : PrimaryCta(
+              buttonKey: CaptureTextScreen.submitKey,
+              label: 'Ekstrak & tinjau',
+              onPressed: state.canSubmit ? _submit : null,
+            ),
+      secondary: TextButton(
+        key: CaptureTextScreen.manualKey,
+        onPressed: analyzing ? null : () => context.push(Routes.newTask),
+        child: const Text('Isi manual saja'),
+      ),
+      children: [
+        AiSourceCard(
+          label: 'Teks sumber',
+          trailing: TextButton.icon(
+            key: CaptureTextScreen.pasteKey,
+            onPressed: analyzing ? null : _paste,
+            icon: const Icon(Icons.content_paste_rounded, size: 18),
+            label: const Text('Tempel'),
+          ),
+          child: TextField(
+            key: CaptureTextScreen.textKey,
+            controller: _text,
+            enabled: !analyzing,
+            minLines: 5,
+            maxLines: 12,
+            keyboardType: TextInputType.multiline,
+            style: kSourceTextStyle,
+            decoration: bareInput(
+              hint: 'Tempel pesan dari grup kelas, LMS, atau pengumuman…',
+              error: state.tooLong
+                  ? 'Terlalu panjang, potong bagian yang berisi tugas saja.'
+                  : null,
+            ),
+            onChanged: ref.read(captureProvider.notifier).setText,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        CaptureMeta(
+          left: '${state.length} / $kCaptureMaxChars karakter',
+          right: quota == null
+              ? null
+              : 'Sisa AI: ${quota.remaining}/${quota.limit} bulan ini',
+        ),
+        if (state.phase == CapturePhase.failed && state.failure != null) ...[
+          const SizedBox(height: AppSpacing.lg),
+          CaptureFailureCard(
+            failure: state.failure!,
+            onRetry: state.failure!.retryable ? _submit : null,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        SoftCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CaptureModeSegments(
-                current: CaptureKind.text,
-                enabled: !analyzing,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                key: CaptureTextScreen.textKey,
-                controller: _text,
-                enabled: !analyzing,
-                minLines: 6,
-                maxLines: 12,
-                keyboardType: TextInputType.multiline,
-                decoration: InputDecoration(
-                  hintText:
-                      'Tempel pesan dari grup kelas, LMS, atau pengumuman…',
-                  alignLabelWithHint: true,
-                  errorText: state.tooLong
-                      ? 'Terlalu panjang, potong bagian yang berisi tugas saja.'
-                      : null,
-                  helperText: '${state.length} / $kCaptureMaxChars',
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDDF3E3),
+                  shape: BoxShape.circle,
                 ),
-                onChanged: ref.read(captureProvider.notifier).setText,
+                child: const Icon(
+                  Icons.chat_rounded,
+                  size: 20,
+                  color: Color(0xFF1E7A45),
+                ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  TextButton.icon(
-                    key: CaptureTextScreen.pasteKey,
-                    onPressed: analyzing ? null : _paste,
-                    icon: const Icon(Icons.content_paste_go_rounded),
-                    label: const Text('Tempel'),
-                  ),
-                  const Spacer(),
-                  if (quota != null)
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      'Sisa AI: ${quota.remaining}/${quota.limit} bulan ini',
-                      style: theme.textTheme.bodySmall,
+                      'Tugasnya ada di WhatsApp?',
+                      style: theme.textTheme.titleMedium,
                     ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              CaptureHint(
-                icon: Icons.tips_and_updates_outlined,
-                text: 'Di WhatsApp: tekan lama pesan → Salin, lalu tekan Tempel di sini.',
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              CaptureHint(
-                icon: Icons.verified_user_outlined,
-                text: 'Belum jadi pengingat sebelum kamu cek & setujui di langkah berikutnya.',
-              ),
-              if (state.phase == CapturePhase.failed &&
-                  state.failure != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                CaptureFailureCard(
-                  failure: state.failure!,
-                  onRetry: state.failure!.retryable ? _submit : null,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Pilih pesan → Bagikan → NOTS. Bisa juga dari foto '
+                      'di galeri.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: AppSpacing.xl),
-              if (analyzing)
-                const AnalyzingIndicator()
-              else
-                FilledButton.icon(
-                  key: CaptureTextScreen.submitKey,
-                  onPressed: state.canSubmit ? _submit : null,
-                  icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('Ekstrak dan tinjau'),
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(
-                key: CaptureTextScreen.manualKey,
-                onPressed: analyzing
-                    ? null
-                    : () => context.push(Routes.newTask),
-                child: const Text('Isi manual saja'),
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -187,10 +201,12 @@ class AnalyzingIndicator extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        height: 56,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.ai,
-          borderRadius: BorderRadius.circular(AppRadius.card),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: AppColors.aiOutline),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -201,7 +217,13 @@ class AnalyzingIndicator extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
             const SizedBox(width: AppSpacing.md),
-            Text(label),
+            Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
           ],
         ),
       ),
@@ -228,7 +250,7 @@ class CaptureFailureCard extends StatelessWidget {
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(color: color),
+        side: BorderSide(color: color.withValues(alpha: 0.5)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),

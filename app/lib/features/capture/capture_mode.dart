@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
+import '../../core/widgets/nots_ui.dart';
 import '../../data/extraction/extraction_repository.dart';
 import 'capture_controller.dart';
 
@@ -40,35 +41,29 @@ class CaptureModeSegments extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SegmentedButton<CaptureKind>(
+    return PillSegments<CaptureKind>(
       segments: [
-        ButtonSegment(
+        PillSegment(
           value: CaptureKind.text,
-          icon: Icon(
-            Icons.content_paste_rounded,
-            key: keyFor(CaptureKind.text),
-          ),
-          label: const Text('Teks'),
+          icon: Icons.notes_rounded,
+          label: 'Teks',
+          key: keyFor(CaptureKind.text),
         ),
-        ButtonSegment(
+        PillSegment(
           value: CaptureKind.voice,
-          icon: Icon(Icons.mic_none_rounded, key: keyFor(CaptureKind.voice)),
-          label: const Text('Suara'),
+          icon: Icons.mic_none_rounded,
+          label: 'Suara',
+          key: keyFor(CaptureKind.voice),
         ),
-        ButtonSegment(
+        PillSegment(
           value: CaptureKind.photo,
-          icon: Icon(
-            Icons.photo_camera_outlined,
-            key: keyFor(CaptureKind.photo),
-          ),
-          label: const Text('Foto'),
+          icon: Icons.photo_camera_outlined,
+          label: 'Foto',
+          key: keyFor(CaptureKind.photo),
         ),
       ],
-      selected: {current},
-      showSelectedIcon: false,
-      onSelectionChanged: enabled
-          ? (s) => _switch(context, ref, s.first)
-          : null,
+      selected: current,
+      onChanged: enabled ? (k) => _switch(context, ref, k) : null,
     );
   }
 }

@@ -11,6 +11,8 @@ void main() {
     'bg (krem)': AppColors.bg,
     'surface': AppColors.surface,
     'ai (mint)': AppColors.ai,
+    'warningBg': AppColors.warningBg,
+    'track': AppColors.track,
   };
   const foregrounds = {
     'textPrimary': AppColors.textPrimary,
@@ -27,6 +29,17 @@ void main() {
       });
     }
   }
+
+  test('chip: warning di atas warningBg, danger di atas dangerBg', () {
+    expect(
+      contrastRatio(AppColors.warning, AppColors.warningBg),
+      greaterThanOrEqualTo(minAA),
+    );
+    expect(
+      contrastRatio(AppColors.danger, AppColors.dangerBg),
+      greaterThanOrEqualTo(minAA),
+    );
+  });
 
   test('teks tombol utama (onPrimary di atas primary) ≥ 4,5:1', () {
     expect(

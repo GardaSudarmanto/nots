@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/routes.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/nots_ui.dart';
 import '../../data/extraction/extraction_repository.dart';
 import '../../data/media/voice.dart';
 import 'capture_controller.dart';
+import 'capture_layout.dart';
 import 'capture_mode.dart';
 import 'capture_text_screen.dart';
 
@@ -216,125 +218,208 @@ class _CaptureVoiceScreenState extends ConsumerState<CaptureVoiceScreen> {
             ? state.text.trim().isNotEmpty
             : state.result != null && state.canSubmit);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tangkap tugas')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CaptureModeSegments(current: CaptureKind.voice, enabled: !busy),
-              const SizedBox(height: AppSpacing.xl),
-              if (_mic == _Mic.denied || _mic == _Mic.deniedForever)
-                _PermissionDenied(
-                  forever: _mic == _Mic.deniedForever,
-                  onRetry: _record,
-                  onSettings: _recorder.openSettings,
-                  onUseText: _useText,
-                )
-              else if (recording || _stopping)
-                _Recording(
-                  elapsed: _elapsed,
-                  levels: _levels,
-                  bars: _bars,
-                  onStop: _stop,
-                  onCancel: _cancelRecording,
-                )
-              else if (recorded == null)
-                _Idle(onRecord: _record)
-              else ...[
+    return CaptureScaffold(
+      title: 'Ucapkan, lalu cek.',
+      subtitle:
+          'Rekam maksimal ${kMaxRecording.inMinutes} menit. AI menuliskan '
+          'transkripnya untuk kamu cek.',
+      busy: busy,
+      header: CaptureModeSegments(current: CaptureKind.voice, enabled: !busy),
+      footnote:
+          'Rekaman dihapus otomatis setelah 30 hari. Belum menjadi pengingat '
+          'sampai kamu mengonfirmasi.',
+      cta: analyzing
+          ? AnalyzingIndicator(
+              label: state.result == null
+                  ? 'Mentranskrip…'
+                  : 'AI menganalisis…',
+            )
+          : recorded != null
+          ? PrimaryCta(
+              buttonKey: CaptureVoiceScreen.reviewKey,
+              label: 'Tinjau hasil ekstraksi',
+              onPressed: canReview ? _review : null,
+            )
+          : null,
+      secondary: TextButton(
+        key: CaptureVoiceScreen.manualKey,
+        onPressed: busy ? null : () => context.push(Routes.newTask),
+        child: const Text('Isi manual saja'),
+      ),
+      children: [
+        if (_mic == _Mic.denied || _mic == _Mic.deniedForever)
+          _PermissionDenied(
+            forever: _mic == _Mic.deniedForever,
+            onRetry: _record,
+            onSettings: _recorder.openSettings,
+            onUseText: _useText,
+          )
+        else if (recording || _stopping)
+          _Recording(
+            elapsed: _elapsed,
+            levels: _levels,
+            bars: _bars,
+            onStop: _stop,
+            onCancel: _cancelRecording,
+          )
+        else if (recorded == null)
+          _Idle(onRecord: _record)
+        else ...[
+          SoftCard(
+            tone: SoftCardTone.ai,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Row(
                   children: [
-                    const Icon(Icons.graphic_eq_rounded),
+                    const _Dot(),
                     const SizedBox(width: AppSpacing.sm),
+                    const Expanded(
+                      child: SmallCapsLabel(
+                        'Rekaman selesai',
+                        color: AppColors.primary,
+                      ),
+                    ),
                     Text(
                       'Rekaman ${formatClock(recorded.duration ?? Duration.zero)}',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      key: CaptureVoiceScreen.rerecordKey,
-                      onPressed: busy ? null : _record,
-                      icon: const Icon(Icons.mic_rounded),
-                      label: const Text('Rekam ulang'),
+                      style: theme.textTheme.titleMedium,
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
-                if (state.result != null) ...[
-                  if (state.result!.sourceText.trim().isEmpty &&
-                      state.text.trim().isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: AppSpacing.md),
-                      child: CaptureHint(
-                        icon: Icons.hearing_disabled_outlined,
-                        text: CaptureVoiceScreen.emptyTranscript,
-                      ),
+                SizedBox(
+                  height: 56,
+                  child: CustomPaint(
+                    painter: _WavePainter(
+                      levels: _levels.isEmpty ? _placeholderWave : _levels,
+                      bars: _bars,
+                      color: AppColors.primary,
                     ),
-                  TextField(
-                    key: CaptureVoiceScreen.transcriptKey,
-                    controller: _text,
-                    enabled: !busy,
-                    minLines: 4,
-                    maxLines: 10,
-                    keyboardType: TextInputType.multiline,
-                    decoration: InputDecoration(
-                      labelText: 'Transkrip',
-                      alignLabelWithHint: true,
-                      helperText: 'Perbaiki bila ada yang salah dengar.',
-                      errorText: state.tooLong
-                          ? 'Terlalu panjang, potong bagian yang berisi tugas saja.'
-                          : null,
-                    ),
-                    onChanged: ref.read(captureProvider.notifier).setText,
-                  ),
-                ],
-              ],
-              if (quota != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    'Sisa AI: ${quota.remaining}/${quota.limit} bulan ini',
-                    style: theme.textTheme.bodySmall,
                   ),
                 ),
-              ],
-              const SizedBox(height: AppSpacing.sm),
-              const CaptureHint(
-                icon: Icons.verified_user_outlined,
-                text: 'Rekaman dihapus otomatis setelah 30 hari. Belum jadi pengingat sebelum kamu setujui.',
-              ),
-              if (state.phase == CapturePhase.failed &&
-                  state.failure != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                CaptureFailureCard(
-                  failure: state.failure!,
-                  onRetry: state.failure!.retryable ? _retry : null,
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _RoundButton(
+                      key: CaptureVoiceScreen.rerecordKey,
+                      icon: Icons.mic_rounded,
+                      label: 'Rekam ulang',
+                      filled: true,
+                      onPressed: busy ? null : _record,
+                    ),
+                  ],
                 ),
               ],
-              const SizedBox(height: AppSpacing.xl),
-              if (analyzing)
-                AnalyzingIndicator(
-                  label: state.result == null
-                      ? 'Mentranskrip…'
-                      : 'AI menganalisis…',
-                )
-              else if (recorded != null)
-                FilledButton.icon(
-                  key: CaptureVoiceScreen.reviewKey,
-                  onPressed: canReview ? _review : null,
-                  icon: const Icon(Icons.auto_awesome_rounded),
-                  label: const Text('Tinjau hasil ekstraksi'),
+            ),
+          ),
+          if (state.result != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            if (state.result!.sourceText.trim().isEmpty &&
+                state.text.trim().isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.md),
+                child: CaptureHint(
+                  icon: Icons.hearing_disabled_outlined,
+                  text: CaptureVoiceScreen.emptyTranscript,
                 ),
-              const SizedBox(height: AppSpacing.sm),
-              TextButton(
-                key: CaptureVoiceScreen.manualKey,
-                onPressed: busy ? null : () => context.push(Routes.newTask),
-                child: const Text('Isi manual saja'),
               ),
-            ],
+            LabeledCard(
+              label: 'Transkripsi',
+              child: TextField(
+                key: CaptureVoiceScreen.transcriptKey,
+                controller: _text,
+                enabled: !busy,
+                minLines: 3,
+                maxLines: 10,
+                keyboardType: TextInputType.multiline,
+                style: kSourceTextStyle,
+                decoration: bareInput(
+                  helper:
+                      'Bahasa Indonesia · perbaiki bila ada yang salah dengar.',
+                  error: state.tooLong
+                      ? 'Terlalu panjang, potong bagian yang berisi tugas saja.'
+                      : null,
+                ),
+                onChanged: ref.read(captureProvider.notifier).setText,
+              ),
+            ),
+          ],
+        ],
+        if (quota != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          CaptureMeta(
+            right: 'Sisa AI: ${quota.remaining}/${quota.limit} bulan ini',
+          ),
+        ],
+        if (state.phase == CapturePhase.failed && state.failure != null) ...[
+          const SizedBox(height: AppSpacing.lg),
+          CaptureFailureCard(
+            failure: state.failure!,
+            onRetry: state.failure!.retryable ? _retry : null,
+          ),
+        ],
+      ],
+    );
+  }
+
+  static final _placeholderWave = List<double>.generate(
+    _bars,
+    (i) => 0.25 + 0.55 * (0.5 + 0.5 * math.sin(i * 0.7)) * (i.isEven ? 1 : 0.6),
+  );
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({this.color = AppColors.primary});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 8,
+    height: 8,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
+}
+
+/// Tombol bulat: [filled] = besar teal gelap, selain itu putih bergaris.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.filled = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = filled ? 64.0 : 48.0;
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: filled ? AppColors.primary : AppColors.surface,
+        shape: CircleBorder(
+          side: BorderSide(
+            color: filled ? AppColors.primary : AppColors.outline,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: size,
+            child: Icon(
+              icon,
+              size: filled ? 28 : 22,
+              semanticLabel: label,
+              color: filled ? AppColors.onPrimary : AppColors.textPrimary,
+            ),
           ),
         ),
       ),
@@ -356,34 +441,45 @@ class _Idle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox.square(
-          dimension: 96,
-          child: FilledButton(
-            key: CaptureVoiceScreen.recordKey,
-            onPressed: onRecord,
-            style: FilledButton.styleFrom(shape: const CircleBorder()),
-            child: const Icon(
-              Icons.mic_rounded,
-              size: 40,
-              semanticLabel: 'Mulai merekam',
+    final theme = Theme.of(context);
+    return SoftCard(
+      tone: SoftCardTone.ai,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xl,
+      ),
+      child: Column(
+        children: [
+          SizedBox.square(
+            dimension: 88,
+            child: FilledButton(
+              key: CaptureVoiceScreen.recordKey,
+              onPressed: onRecord,
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                padding: EdgeInsets.zero,
+              ),
+              child: const Icon(
+                Icons.mic_rounded,
+                size: 38,
+                semanticLabel: 'Mulai merekam',
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          'Tekan untuk merekam. Maksimal ${kMaxRecording.inMinutes} menit.',
-          style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Contoh: "kuis Fisika Dasar sabtu jam 8 pagi"',
-          style: Theme.of(context).textTheme.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Tekan untuk merekam',
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Contoh: "kuis Fisika Dasar sabtu jam 8 pagi"',
+            style: theme.textTheme.bodyMedium,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -406,48 +502,62 @@ class _Recording extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          label: 'Gelombang suara',
-          child: SizedBox(
-            height: 72,
-            child: CustomPaint(
-              painter: _WavePainter(
-                levels: levels,
-                bars: bars,
-                color: theme.colorScheme.primary,
+    return SoftCard(
+      tone: SoftCardTone.ai,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              _Dot(color: AppColors.danger),
+              SizedBox(width: AppSpacing.sm),
+              SmallCapsLabel('Merekam…', color: AppColors.primary),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Semantics(
+            label: 'Gelombang suara',
+            child: SizedBox(
+              height: 64,
+              child: CustomPaint(
+                painter: _WavePainter(
+                  levels: levels,
+                  bars: bars,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          '${formatClock(elapsed)} / ${formatClock(kMaxRecording)}',
-          key: CaptureVoiceScreen.timerKey,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextButton(
-              key: CaptureVoiceScreen.cancelKey,
-              onPressed: onCancel,
-              child: const Text('Batal'),
-            ),
-            const SizedBox(width: AppSpacing.lg),
-            FilledButton.icon(
-              key: CaptureVoiceScreen.stopKey,
-              onPressed: onStop,
-              icon: const Icon(Icons.stop_rounded),
-              label: const Text('Berhenti'),
-            ),
-          ],
-        ),
-      ],
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            '${formatClock(elapsed)} / ${formatClock(kMaxRecording)}',
+            key: CaptureVoiceScreen.timerKey,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _RoundButton(
+                key: CaptureVoiceScreen.cancelKey,
+                icon: Icons.delete_outline_rounded,
+                label: 'Batal',
+                onPressed: onCancel,
+              ),
+              const SizedBox(width: AppSpacing.xl),
+              _RoundButton(
+                key: CaptureVoiceScreen.stopKey,
+                icon: Icons.stop_rounded,
+                label: 'Berhenti',
+                filled: true,
+                onPressed: onStop,
+              ),
+              const SizedBox(width: AppSpacing.xl + 48),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -495,9 +605,9 @@ class _PermissionDenied extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return SoftCard(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
